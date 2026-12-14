@@ -42,7 +42,7 @@ Fonts are self-hosted through `@fontsource` packages (Fraunces for headlines, Ne
 4. **Docs:** short "Front end and API" section in `docs/design.md` (commands, layout); update the project memory file.
 
 ## Out of scope for this MVP
-Comment box, matching, light mode, "why you got this" quips, ranking use, photo layouts that need image sizes, any Cloudflare deployment.
+Comment box, matching, light mode, ranking use, photo layouts that need image sizes, any Cloudflare deployment.
 
 ## Verification
 - `uv run uvicorn api.main:app` then `curl localhost:8000/api/articles/random` several times: different ids, all fields present, images array matches `article_images`.

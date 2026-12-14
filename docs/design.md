@@ -4,7 +4,7 @@
 
 The reader writes a short comment **before** seeing anything. Then a real article appears, laid out like a newspaper page, chosen *because of* what they wrote. The comment isn't posted anywhere; it steers what they get.
 
-Articles are **real, not AI-generated**. AI only helps pick them and writes a short "why you got this" line.
+Articles are **real, not AI-generated**. AI only helps pick them.
 
 ## Content: Wikinews + Global Voices
 
@@ -144,7 +144,7 @@ cd web && npm install && npm run dev               # React app, proxies /api to 
 cd web && npm run build                            # typecheck + production build
 ```
 
-**The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a red-pencil "Why you got this" note, a rubber stamp with the date, and two side stories. "Write another" starts again. The comment is **never sent to the API**; it is only echoed back in the browser.
+**The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a rubber stamp with the date, and two side stories. "Write another" starts again. The comment is **never sent to the API**; it is only echoed back in the browser.
 
 **Pages (all driven by one state machine, `web/src/hooks/useEdition.ts`):**
 
@@ -159,10 +159,10 @@ cd web && npm run build                            # typecheck + production buil
 
 **API** (`api/main.py`, all take `?gentle=true`): `GET /api/articles/random`, `/api/articles/well-known` (famous_figure or major_event above 0.8), `/api/articles/{id}`. Each returns the article, its photos and two `rail` stories. Gentle keeps articles with `grim` below 0.3, which only the top-ranked 10,492 have.
 
-**Placeholders until search exists:** the "Why you got this" lines (`web/src/lib/notes.ts`, fixed lines quoting the reader's words) and both rail stories ("The other side", "You might also wonder") are random picks, so they do not really argue back or relate to the comment. "Nothing matched" only appears through the preview URL or an empty gentle pool.
+**Placeholders until search exists:** both rail stories ("The other side", "You might also wonder") are random picks, so they do not really argue back or relate to the comment. "Nothing matched" only appears through the preview URL or an empty gentle pool.
 
 **Other notes**
-- Atomic design in `web/src/components`: atoms (Button, Chip, Switch, Slug, HandNote, Heading, ArchiveStamp, SkeletonBar, TextInput), molecules (CommentForm, WhyNote, RailLink, PhotoFigure, Polaroid, PhotoMosaic, LetterPlate, Pigeonholes, Attribution, ...), organisms (Masthead, StoryView, LongformView, FallbackView, SideRail, ...), template `NewspaperPage`, page `HomePage`.
+- Atomic design in `web/src/components`: atoms (Button, Chip, Switch, Slug, HandNote, Heading, ArchiveStamp, SkeletonBar, TextInput), molecules (CommentForm, RailLink, PhotoFigure, Polaroid, PhotoMosaic, LetterPlate, Pigeonholes, Attribution, ...), organisms (Masthead, StoryView, LongformView, FallbackView, SideRail, ...), template `NewspaperPage`, page `HomePage`.
 - Photo size is not stored in the database, so the treatment is chosen in the browser from the loaded image (`usePhotoKind`).
 - Inline `<figure>` photos are stripped from the body and shown from `article_images`, so each photo carries its credit and licence. The mosaic lists credits under the grid.
 - Every article links to the original and shows licence and repost note.

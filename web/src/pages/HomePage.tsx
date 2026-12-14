@@ -61,12 +61,12 @@ export function HomePage() {
       ) : phase.kind === "error" ? (
         <ErrorPanel message={phase.message} onRetry={again} />
       ) : longform ? (
-        <LongformView article={article} note={note} onOpen={openArticle} onAgain={again} />
+        <LongformView article={article} onOpen={openArticle} onAgain={again} />
       ) : (
         <div className={styles.layout}>
           <div className={styles.main}>
             {waiting && <WakeSkeleton bars={bars} loading={phase.kind === "loading"} />}
-            {article && <StoryView article={article} note={note} />}
+            {article && <StoryView article={article} />}
           </div>
           <SideRail article={article} bars={bars} onOpen={openArticle} />
         </div>

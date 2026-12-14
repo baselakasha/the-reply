@@ -29,6 +29,13 @@ docker compose up --build                  # app at http://localhost:8080
 
 Scoring the articles (the "famous or fun" ranking and the Gentle filter) needs a TypeSafe key: see `ranking/` and `docs/design.md`.
 
+Back up or restore the local database (it holds the paid-for scores):
+
+```bash
+scripts/db.sh backup            # writes data/backups/newspaper-<time>.dump
+scripts/db.sh restore FILE      # replaces the database, asks first
+```
+
 For development with hot reload:
 
 ```bash

@@ -12,11 +12,13 @@ Run the whole app on Cloudflare's free plan: one Worker serving the React build 
 | Article text | One JSON file per article in **R2** (about 120 MB for all 27,756). |
 | Search | **Vectorize** index, `bge-small-en-v1.5`, 384 dimensions. |
 | How many vectors | **12,500** best-ranked light (not grim) articles. 13,000 x 384 = 4.99M dimensions, too close to the free 5M cap. |
-| Embedding the articles | **Locally**, once (open model, no daily Workers AI cap), after a check that local and Workers AI vectors agree. |
+| Embedding the articles | **Done on Workers AI** (14 Dec 2026): 12,500 vectors in the local table `article_embeddings` (`embed/workers_ai.py`, `cls` pooling, unit length). The run took under two minutes and never hit the daily limit. Not yet uploaded to Vectorize. |
 | Embedding the comment | Workers AI, same model, at request time, with `pooling: "cls"` (the default is `mean`, which is incompatible). An embedding model, not a generative LLM. |
 | Gentle-only | Already built: env var `GENTLE_ONLY` (default true). On Cloudflare it becomes a Worker variable. |
 | Infrastructure as code | **OpenTofu** for the R2 bucket and Vectorize index, in this repo's own `infra/` with its own state. **Wrangler** deploys the Worker code and bindings. |
-| Local development | `docker compose` for the app as it is now. Later `pywrangler dev`: R2 works locally, Vectorize and Workers AI only against real services. |
+| Local development | `docker compose` for the app as it is now. Later `pywrangler dev` running the same Worker code. R2 is simulated locally. **Vectorize and Workers AI use the real production index** (option A, chosen): no separate dev index and no local fake. Local runs only query the index; uploads and deletes happen only in the explicit upload step. |
+| Backups | `scripts/db.sh backup` writes a compressed dump to `data/backups/` (git-ignored, keeps the last 10). `restore FILE` replaces the database after a confirmation. Postgres stays the source of truth. |
+| Removed feature | The "Why you got this" note is no longer part of the product. |
 | Repo | Will be public (see Safety). |
 
 ## Architecture
@@ -73,4 +75,4 @@ The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they ar
 - The Wikimedia contact in `.env` is approved only for Wikimedia requests; keep it out of docs and scripts.
 
 ## Not in scope here
-"Why you got this" notes and a real "other side" story (these need offline LLM-written or precomputed content, decided separately), and the remaining ingest of recent news.
+A real "other side" story (needs precomputed content, decided separately; the "why you got this" note was removed from the product), and the remaining ingest of recent news.
