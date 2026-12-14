@@ -1,0 +1,4 @@
+.slug { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.4; }
+.muted { color: var(--ink-soft); }
+.ink { color: var(--ink); }
+.accent { color: var(--pencil); font-weight: 600; }

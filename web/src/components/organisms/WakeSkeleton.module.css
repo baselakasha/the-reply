@@ -1,0 +1,2 @@
+.skeleton { display: flex; flex-direction: column; gap: 1.5rem; }
+.hand { transform: rotate(-0.8deg); }

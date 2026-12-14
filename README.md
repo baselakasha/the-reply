@@ -1,0 +1,50 @@
+# The Reply
+
+A newspaper that answers you. You write a short comment first, then a **real** news or blog article appears, laid out like a newspaper page. Nothing is written by AI: the articles come from open archives, and the comment only steers the pick. Your comment is never posted or saved.
+
+**Status:** early. The full interface works with a *random* pick. Matching a comment to an article (embeddings and vector search) is next. See `docs/` for the plan.
+
+## Content
+
+Real articles, kept with their photos, credits and licences, each linking back to the original:
+
+| Source | Licence |
+|---|---|
+| [Wikinews](https://en.wikinews.org) (English, 2004 to 2026) | CC BY 2.5 (public domain before 25 Sep 2005) |
+| [Global Voices](https://globalvoices.org) (English) | CC BY 3.0 (some partner reposts have other terms, flagged on the article) |
+
+The article database is **not** in this repository. The ingest scripts rebuild it. A Gentle edition (on by default) hides articles about death, violence or abuse.
+
+## Run it
+
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Node.
+
+```bash
+cp .env.example .env                       # fill in what you need
+docker compose up -d db                    # Postgres + pgvector
+uv run python -m ingest.wikinews           # about 15 minutes
+uv run python -m ingest.globalvoices       # about 5 minutes
+docker compose up --build                  # app at http://localhost:8080
+```
+
+Scoring the articles (the "famous or fun" ranking and the Gentle filter) needs a TypeSafe key: see `ranking/` and `docs/design.md`.
+
+For development with hot reload:
+
+```bash
+uv run uvicorn api.main:app --port 8010 --reload
+cd web && npm install && npm run dev
+```
+
+## How it is built
+
+- `ingest/` downloads and cleans articles into Postgres.
+- `ranking/` scores every article once with [TypeSafe](https://typesafe.ai)'s Jev model. The ranking is computed in code from those answers.
+- `api/` is a small FastAPI app.
+- `web/` is React and TypeScript with atomic design.
+- `docs/` holds the design, the MVP plan and the plan for moving to Cloudflare.
+
+## Notes
+
+- The dev database password in `docker-compose.yml` is public and the port is bound to localhost only. Do not reuse it anywhere real.
+- No licence has been chosen for the code yet.

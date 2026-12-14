@@ -1,0 +1,11 @@
+.stamp {
+  display: flex; flex-direction: column; align-items: center; flex: none;
+  padding: 0.6rem 1.1rem; color: var(--pencil); border: 3px solid var(--pencil);
+  mix-blend-mode: multiply; text-align: center;
+}
+.label { font: 600 0.75rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.date { font: 600 1.6rem/1.1 var(--font-mono); }
+.t0 { border-width: 2px; transform: none; }
+.t1 { border-width: 2px; transform: rotate(-1.5deg); }
+.t2 { outline: 1px solid var(--pencil); outline-offset: 3px; transform: rotate(2.5deg); }
+.t3 { outline: 1px solid var(--pencil); outline-offset: 3px; transform: rotate(-3.5deg); }

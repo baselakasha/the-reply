@@ -1,0 +1,38 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: newspaper
+      POSTGRES_PASSWORD: newspaper
+      POSTGRES_DB: newspaper
+    ports:
+      - "127.0.0.1:5432:5432"   # local only: the dev password is public
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U newspaper"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      DATABASE_URL: postgresql://newspaper:newspaper@db:5432/newspaper
+      # true (default): readers only see light stories. false: show the Gentle edition switch.
+      GENTLE_ONLY: ${GENTLE_ONLY:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

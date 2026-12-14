@@ -1,0 +1,6 @@
+.form { display: flex; flex-direction: column; gap: 0.9rem; }
+.box { background: var(--paper-card); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); padding: 0 1.1rem; }
+.box:focus-within { outline: 2px solid var(--pencil); outline-offset: 3px; }
+.row { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+.hint { font-style: italic; color: var(--ink-soft); font-size: 1.0625rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }

@@ -1,0 +1,11 @@
+.masthead { position: relative; padding-top: 0.25rem; }
+.switch { position: absolute; right: 0; top: 0; }
+.name {
+  text-align: center; padding: 0.6rem 0 0.9rem;
+  font: 400 clamp(3.25rem, 8vw, 5.5rem) / 1 var(--font-black);
+}
+.name span { color: var(--pencil); }
+@media (max-width: 40rem) {
+  .switch { position: static; display: flex; justify-content: flex-end; }
+  .name { padding-top: 0; }
+}

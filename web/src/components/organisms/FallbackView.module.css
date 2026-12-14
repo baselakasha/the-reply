@@ -1,0 +1,19 @@
+.wrap { display: flex; flex-direction: column; gap: 4rem; }
+.top { display: flex; flex-wrap: wrap; gap: 3.5rem; align-items: center; }
+.left { flex: 1 1 28rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.title { margin: 0; font: 900 clamp(2.5rem, 5.6vw, 4.5rem) / 0.98 var(--font-head); letter-spacing: -0.02em; text-wrap: balance; }
+.title em { color: var(--pencil); }
+.why { display: flex; flex-direction: column; gap: 0.35rem; max-width: 32rem; }
+.wall { flex: 1 1 24rem; }
+.instead { border-top: 4px solid var(--ink); padding-top: 1.25rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.lead { margin: 0; font: italic 600 1.75rem var(--font-head); }
+.card { display: flex; flex-wrap: wrap; gap: 2.5rem; align-items: center; }
+.photo { flex: 1 1 22rem; }
+.text { flex: 1 1 22rem; display: flex; flex-direction: column; gap: 1rem; align-items: flex-start; }
+.src { color: var(--pencil); font-weight: 600; }
+.link {
+  padding: 0; background: none; border: 0; text-align: left; cursor: pointer; color: var(--ink);
+  font: 900 clamp(1.75rem, 3vw, 2.5rem) / 1.02 var(--font-head); letter-spacing: -0.01em; text-wrap: balance;
+}
+.link:hover { color: var(--pencil); }
+.buttons { display: flex; gap: 0.9rem; flex-wrap: wrap; }

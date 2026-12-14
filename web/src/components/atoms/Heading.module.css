@@ -1,0 +1,4 @@
+.heading { font-family: var(--font-head); margin: 0; font-weight: 900; text-wrap: balance; }
+.headline { font-size: clamp(2.25rem, 5vw, 3.5rem); line-height: 1; letter-spacing: -0.02em; }
+.title { font-size: 1.75rem; line-height: 1.1; font-weight: 700; }
+.rail { font-size: 1.6rem; line-height: 1.1; font-weight: 700; }

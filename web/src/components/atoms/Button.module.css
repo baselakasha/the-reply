@@ -1,0 +1,11 @@
+.button {
+  display: inline-flex; align-items: center; gap: 0.7rem;
+  min-height: 3rem; padding: 0 1.4rem;
+  font: 700 1.125rem var(--font-head);
+  border: 2px solid var(--ink); cursor: pointer;
+}
+.solid { background: var(--ink); color: var(--paper); }
+.solid:hover:not(:disabled) { background: var(--pencil); border-color: var(--pencil); }
+.outline { background: transparent; color: var(--ink); }
+.outline:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.button:disabled { opacity: 0.5; cursor: progress; }

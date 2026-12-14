@@ -1,0 +1,6 @@
+.chip {
+  min-height: 2.75rem; padding: 0 1rem;
+  border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink);
+  font: italic 1.0625rem var(--font-body); cursor: pointer;
+}
+.chip:hover { background: var(--ink); color: var(--paper); }

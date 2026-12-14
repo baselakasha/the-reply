@@ -1,0 +1,15 @@
+:root {
+  --paper: #f5f0e5;
+  --paper-card: #fbf6ea;
+  --paper-deep: #e6dac0;
+  --ink: #1c1814;
+  --ink-soft: #5a5044;
+  --pencil: #b5321d;
+  --highlight: #f4d35e;
+  --font-head: "Fraunces Variable", Georgia, serif;
+  --font-body: "Newsreader Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-hand: "Reenie Beanie", "Bradley Hand", cursive;
+  --font-black: "UnifrakturMaguntia", "Fraunces Variable", Georgia, serif;
+  --measure: 74rem;
+}

@@ -1,0 +1,6 @@
+.nav { display: flex; flex-direction: column; gap: 0.75rem; position: sticky; top: 1rem; }
+.nav a {
+  color: var(--ink); text-decoration: none; padding-left: 0.65rem; border-left: 3px solid #e1d4b8;
+  font: 600 1.0625rem/1.25 var(--font-head);
+}
+.nav a:hover { border-left-color: var(--pencil); color: var(--pencil); }

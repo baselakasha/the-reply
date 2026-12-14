@@ -1,0 +1,22 @@
+.body { text-align: justify; hyphens: auto; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; }
+.body p { margin: 0 0 0.9em; }
+.body > p:first-of-type::first-letter {
+  float: left; font: 900 4em/0.78 var(--font-head); padding: 0.5rem 0.6rem 0 0; color: var(--ink);
+}
+.body h2, .body h3, .body h4 {
+  font-family: var(--font-head); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em;
+  margin: 1.2em 0 0.4em; text-align: left; break-after: avoid;
+}
+.body h2 { font-size: 2rem; }
+.body h3 { font-size: 1.5rem; }
+.body h4 { font-size: 1.2rem; }
+.body blockquote {
+  margin: 0.8em 0; padding: 0 0 0 1.4rem; border-left: 4px solid var(--pencil); text-align: left;
+  font: italic 1.5rem/1.25 var(--font-head); break-inside: avoid;
+}
+.body ul, .body ol { padding-left: 1.6rem; margin: 0 0 0.9em; }
+.body li { margin-bottom: 0.4em; }
+.body a { overflow-wrap: anywhere; }
+@media (min-width: 40rem) {
+  .columns { column-count: 2; column-gap: 2rem; column-rule: 1px solid var(--ink); }
+}

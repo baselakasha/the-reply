@@ -1,0 +1,2 @@
+.panel { display: grid; gap: 0.8rem; justify-items: start; padding: 2rem 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.text { margin: 0; color: var(--ink-soft); }

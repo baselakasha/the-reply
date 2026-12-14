@@ -1,0 +1,7 @@
+.slot { position: relative; border: 1px dashed var(--ink-soft); padding: 1.6rem 1.1rem 1.1rem; }
+.tag { position: absolute; top: -0.55rem; left: 0.75rem; background: var(--paper); padding: 0 0.5rem; }
+.cols { display: grid; }
+.two { grid-template-columns: 1fr 1fr; }
+.col { display: flex; flex-direction: column; gap: 0.7rem; }
+.two .col:first-child { padding-right: 1rem; }
+.second { padding-left: 1rem; border-left: 1px solid #cfc3a8; }

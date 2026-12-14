@@ -1,0 +1,41 @@
+import { useMemo } from "react";
+import type { Article } from "../../api/types";
+import { usePhotoKind } from "../../hooks/usePhotoKind";
+import { prepareBody } from "../../lib/body";
+import { archiveAge } from "../../lib/format";
+import { whyNote } from "../../lib/notes";
+import { ArchiveStamp } from "../atoms/ArchiveStamp";
+import { Heading } from "../atoms/Heading";
+import { ArticleMeta } from "../molecules/ArticleMeta";
+import { Attribution } from "../molecules/Attribution";
+import { PhotoFigure } from "../molecules/PhotoFigure";
+import { WhyNote } from "../molecules/WhyNote";
+import { ArticleBody } from "./ArticleBody";
+import { PhotoLayout } from "./PhotoLayout";
+import styles from "./StoryView.module.css";
+
+/** A short wire story: note and stamp, headline, one photo treatment, two justified columns. */
+export function StoryView({ article, note }: { article: Article; note: string }) {
+  const body = useMemo(() => prepareBody(article.bodyHtml), [article.bodyHtml]);
+  const kind = usePhotoKind(article.images);
+  const age = archiveAge(article.publishedAt);
+  const tall = kind === "tall";
+  return (
+    <div className={`${styles.story} rise`}>
+      <div className={styles.top}>
+        <WhyNote>{whyNote(note, article.id)}</WhyNote>
+        {article.publishedAt && age && <ArchiveStamp iso={article.publishedAt} tier={age.tier} years={age.years} />}
+      </div>
+      <ArticleMeta source={article.source} author={article.author} wordCount={article.wordCount} />
+      <div className={tall ? styles.headRow : undefined}>
+        {tall && <div className={styles.tall}><PhotoFigure image={article.images[0]} /></div>}
+        <div className={styles.headline}><Heading level={1} size="headline">{article.title}</Heading></div>
+      </div>
+      {!tall && (
+        <PhotoLayout kind={kind} images={article.images} title={article.title} topic={article.categories[0] ?? null} />
+      )}
+      <ArticleBody body={body} columns={article.wordCount > 250} />
+      <Attribution source={article.source} url={article.url} license={article.license} repostNote={article.repostNote} />
+    </div>
+  );
+}
