@@ -47,4 +47,4 @@ cd web && npm install && npm run dev
 ## Notes
 
 - The dev database password in `docker-compose.yml` is public and the port is bound to localhost only. Do not reuse it anywhere real.
-- No licence has been chosen for the code yet.
+- The code is MIT licensed (see `LICENSE`). The articles keep their own licences (CC BY, see above), and the article data is not part of this repository.
