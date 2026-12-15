@@ -14,14 +14,10 @@ interface Props {
 }
 
 export function Masthead({ gentle, onGentle, status, showAbout, onCloseAbout }: Props) {
-  const words = SITE_NAME.split(" ");
-  const last = words.pop();
   return (
     <header className={styles.masthead}>
       {onGentle && <div className={styles.switch}><GentleSwitch checked={gentle} onChange={onGentle} /></div>}
-      <div className={styles.name}>
-        {words.join(" ")} <span>{last}</span>
-      </div>
+      <div className={styles.name}>{SITE_NAME}</div>
       <Dateline status={status} />
       {showAbout && <AboutNote onClose={onCloseAbout} />}
     </header>
