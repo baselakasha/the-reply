@@ -122,8 +122,6 @@ def fetch_categories(api: Api) -> dict[int, list[str]]:
     return out
 
 
-# ---------------------------------------------------------------- wikitext -> HTML
-
 def esc(s: str) -> str:
     return html.escape(s, quote=False)
 
@@ -325,8 +323,6 @@ def convert(title: str, wikitext: str) -> dict | None:
     }
 
 
-# ---------------------------------------------------------------- images
-
 def fetch_image_info(api: Api, files: list[str]) -> dict[str, dict]:
     cache = DATA / "images.json"
     info: dict[str, dict] = json.loads(cache.read_text()) if cache.exists() else {}
@@ -391,8 +387,6 @@ def assemble(conv: dict, info: dict[str, dict]) -> tuple[str, list[dict]]:
     body = re.sub(r"@@IMG\d+@@", "", body)
     return body, images
 
-
-# ---------------------------------------------------------------- main
 
 def iter_pages(limit_ids: set[int] | None):
     with bz2.open(DUMP, "rb") as f:

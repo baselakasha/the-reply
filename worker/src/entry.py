@@ -48,8 +48,6 @@ def error(code, status):
 
 
 class Default(WorkerEntrypoint):
-    # ---- helpers ---------------------------------------------------------------------------------
-
     async def embed(self, text):
         out = await self.env.AI.run(MODEL, js({"text": [text], "pooling": POOLING}))
         return py(out)["data"][0]
@@ -105,8 +103,6 @@ class Default(WorkerEntrypoint):
             if ids:
                 return random.choice(ids)
         return await self.random_id()
-
-    # ---- routes ----------------------------------------------------------------------------------
 
     def setting(self, name, default):
         return float(getattr(self.env, name, default))
