@@ -232,6 +232,10 @@ def render(code, ctx: Ctx) -> str:
                 continue  # (noinclude content IS shown on the page itself, so it is rendered below)
             if tag == "br":
                 out.append("\n")
+            elif tag in ("b", "i") and n.wiki_markup:  # wiki bold and italics; a real HTML <b> is left as it was
+                out.append(f"<{tag}>{inner}</{tag}>" if inner.strip() else inner)
+            elif tag == "li" and n.wiki_markup in ("*", "#"):
+                out.append(n.wiki_markup)  # the marker stays in the text; to_blocks turns those lines into <ul>/<ol>
             elif tag == "blockquote":
                 out.append(f"\n\n<blockquote>{re.sub(r'\s+', ' ', inner).strip()}</blockquote>\n\n")
             elif tag in ("p", "div"):
@@ -270,9 +274,10 @@ def to_blocks(s: str) -> str:
             flush()
             blocks.append(t)
         elif t[0] in "*#":
-            if para:
+            tag = "ol" if t[0] == "#" else "ul"
+            if para or (items and tag != list_tag):  # a numbered list straight after a bullet list is a new list
                 flush()
-            list_tag = "ol" if t[0] == "#" else "ul"
+            list_tag = tag
             items.append(t.lstrip("*# ").strip())
         else:
             if items:

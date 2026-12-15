@@ -163,20 +163,36 @@ def test_to_blocks_of_nothing_is_empty():
     assert wn.to_blocks("") == "" and wn.to_blocks("\n\n") == ""
 
 
-# --- known problems --------------------------------------------------------------------------------------------
-# These describe what the output SHOULD be, and currently fail: mwparserfromhell parses list markers and
-# '''bold''' / ''italic'' into tag nodes, which render() flattens to plain text before to_blocks ever sees the
-# marks. List items therefore run together into one paragraph and emphasis is lost. `strict` means that once
-# someone fixes it, this test starts passing, the suite fails, and the marker has to be removed on purpose.
+# --- lists, bold and italics -----------------------------------------------------------------------------------
+# mwparserfromhell parses list markers and '''bold''' / ''italic'' into tag nodes. render() used to flatten them to
+# plain text, so list items ran together into one paragraph and emphasis was lost.
 
-@pytest.mark.xfail(strict=True, reason="list markers are lost when the wikitext is parsed")
 def test_convert_keeps_bullet_and_numbered_lists():
     assert body_of("Intro\n* one\n* two\n\n# a\n# b\n") == "<p>Intro</p>\n<ul><li>one</li><li>two</li></ul>\n<ol><li>a</li><li>b</li></ol>"
 
 
-@pytest.mark.xfail(strict=True, reason="bold and italic marks are lost when the wikitext is parsed")
+def test_a_numbered_list_straight_after_a_bullet_list_is_a_new_list():
+    assert body_of("* a\n# b") == "<ul><li>a</li></ul>\n<ol><li>b</li></ol>"
+
+
+def test_nested_list_items_become_items():
+    assert body_of("* a\n** b\n* c") == "<ul><li>a</li><li>b</li><li>c</li></ul>"
+
+
+def test_list_items_keep_their_links_and_emphasis():
+    assert body_of("* [[Foo|a link]] and ''it''") == "<ul><li>a link and <i>it</i></li></ul>"
+
+
+def test_a_star_in_the_middle_of_a_line_is_not_a_list():
+    assert body_of("5 * 3 = 15") == "<p>5 * 3 = 15</p>"
+
+
 def test_convert_keeps_bold_and_italics():
     assert body_of("'''Lead''' and ''italic''.") == "<p><b>Lead</b> and <i>italic</i>.</p>"
+
+
+def test_bold_and_italics_can_be_combined_and_sit_inside_links():
+    assert body_of("'''''both''''' and [[Foo|'''bold link''']]") == "<p><i><b>both</b></i> and <b>bold link</b></p>"
 
 
 # --- assemble --------------------------------------------------------------------------------------------------
