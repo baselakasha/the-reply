@@ -2,7 +2,7 @@
 
 A newspaper that answers you. You write a short comment first, then a **real** news or blog article appears, laid out like a newspaper page. Nothing is written by AI: the articles come from open archives, and the comment only steers the pick. Your comment is never posted or saved.
 
-**Status:** early. The full interface works with a *random* pick. Matching a comment to an article (embeddings and vector search) is next. See `docs/` for the plan.
+**Status:** live on Cloudflare. A comment is embedded and matched to a real article by meaning, with some variety so repeat comments don't always get the same story. Smarter matching is the next job. See `docs/` for the plan.
 
 ## Content
 
@@ -35,6 +35,8 @@ Back up or restore the local database (it holds the paid-for scores):
 scripts/db.sh backup            # writes data/backups/newspaper-<time>.dump
 scripts/db.sh restore FILE      # replaces the database, asks first
 ```
+
+Production runs on Cloudflare (a Python Worker, R2 for the articles, Vectorize for the vectors). Every push to `main` deploys it and tags the release. To rebuild the data and the setup from scratch, follow [docs/rebuild-data.md](docs/rebuild-data.md).
 
 For development with hot reload:
 
