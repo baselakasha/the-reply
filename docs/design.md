@@ -157,9 +157,9 @@ cd web && npm run build                            # typecheck + production buil
 | Photo treatments | by lead photo size | `PhotoLayout`: none = big letter, wide, tall = beside the headline, small = taped polaroid, several = mosaic with "+N" |
 | Phone | narrow screens | the same components wrap (no separate page) |
 
-**API** (`api/main.py`, all take `?gentle=true`): `GET /api/articles/random`, `/api/articles/well-known` (famous_figure or major_event above 0.8), `/api/articles/{id}`. Each returns the article, its photos and two `rail` stories. Gentle keeps articles with `grim` below 0.3, which only the top-ranked 10,492 have.
+**API** (`api/main.py`, all take `?gentle=true`): `GET /api/articles/random`, `/api/articles/well-known` (famous_figure or major_event above 0.8), `/api/articles/{id}`. Each returns the article, its photos and a `rail` with `nearby`: the 3 articles closest in meaning (pgvector cosine distance over `article_embeddings`), shown as "You might also wonder". Picks are random only among the 12,500 embedded articles, so every article has neighbours. Gentle keeps articles with `grim` below 0.3. "The other side" was removed.
 
-**Placeholders until search exists:** both rail stories ("The other side", "You might also wonder") are random picks, so they do not really argue back or relate to the comment. "Nothing matched" only appears through the preview URL or an empty gentle pool.
+**Placeholders until comment matching exists:** the main pick is random. "Nothing matched" only appears through the preview URL or an empty gentle pool.
 
 **Other notes**
 - Atomic design in `web/src/components`: atoms (Button, Chip, Switch, Slug, HandNote, Heading, ArchiveStamp, SkeletonBar, TextInput), molecules (CommentForm, RailLink, PhotoFigure, Polaroid, PhotoMosaic, LetterPlate, Pigeonholes, Attribution, ...), organisms (Masthead, StoryView, LongformView, FallbackView, SideRail, ...), template `NewspaperPage`, page `HomePage`.

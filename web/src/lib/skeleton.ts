@@ -18,7 +18,6 @@ export function skeletonBars(commentLength: number, awake = false) {
     headLines: make([100, 72]),
     col1: make([100, 96, 100, 92, 100, 58]),
     col2: make([100, 94, 100, 98, 86, 40]),
-    railA: make([100, 88, 52]),
     railB: make([100, 90, 46]),
   };
 }

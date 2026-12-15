@@ -5,18 +5,28 @@ import styles from "./RailLink.module.css";
 
 interface Props {
   label: string;
-  item: RailItem;
+  items: RailItem[];
   onOpen: (id: number) => void;
 }
 
-export function RailLink({ label, item, onOpen }: Props) {
-  const year = yearOf(item.publishedAt);
+/** A labelled list of story links, each with its year. */
+export function RailLink({ label, items, onOpen }: Props) {
   return (
     <section className={styles.rail}>
-      <Slug tone="accent">{label}{year ? ` · ${year}` : ""}</Slug>
-      <button type="button" className={styles.link} onClick={() => onOpen(item.id)}>
-        {item.title}
-      </button>
+      <Slug tone="accent">{label}</Slug>
+      <ul className={styles.list}>
+        {items.map((item) => {
+          const year = yearOf(item.publishedAt);
+          return (
+            <li key={item.id}>
+              <button type="button" className={styles.link} onClick={() => onOpen(item.id)}>
+                {item.title}
+              </button>
+              {year && <span className={styles.year}>{year}</span>}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

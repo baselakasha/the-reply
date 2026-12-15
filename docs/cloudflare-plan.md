@@ -28,7 +28,7 @@ Browser (React) ---> Worker (Python)
                        |                                  ids --> R2 (article JSON)
                        '-- everything else: static React build
 ```
-Offline, on your machine: ingest -> Jev scoring (existing) -> choose 12,500 -> embed locally -> upload vectors to Vectorize and article JSON to R2.
+Offline, on your machine: ingest -> Jev scoring (existing) -> choose 12,500 -> embed on Workers AI (done) -> upload vectors to Vectorize and article JSON to R2.
 
 ## Free-plan fit
 | Limit | Our use | Fits? |
@@ -38,17 +38,17 @@ Offline, on your machine: ingest -> Jev scoring (existing) -> choose 12,500 -> e
 | R2 storage 10 GB, 1M writes, 10M reads | About 120 MB, 28k writes | Yes |
 | Workers AI, 10,000 neurons a day | About 0.04 neurons per comment | Yes |
 | Workers requests, 100,000 a day | API calls only (static files are free) | Yes |
-| Worker CPU, 10 ms per request | **Unknown for Python Workers** | Risk, see below |
+| Worker CPU, 10 ms per request | Measured: median 9 ms, p90 15 ms | Borderline, see below |
 
 The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they are shared with everything else on the account (including any other buckets and Workers in it).
 
 ## Steps
 1. **Safety first (before the first git commit).** Scan the tree for secrets, extend `.gitignore` (`.terraform/`, `*.tfstate*`, `.wrangler/`, `*.tfvars`), and keep only `.env.example` with placeholders. The folder is not a git repo yet, so there is no history to clean.
 2. **Verify the open questions** (below), mainly Python Worker bindings and the OpenTofu provider.
-3. **Local embedding job.** Add `fastembed`; a script embeds title plus the first ~512 tokens. Check on about 20 articles that local vectors match Workers AI vectors (cosine near 0.99). Select the 12,500 by rank among articles with `grim` below 0.3. Resumable, like the scoring scripts.
+3. **Embedding job: done.** `embed/workers_ai.py` embedded the 12,500 best-ranked light articles (grim below 0.3) on Workers AI, so articles and comments use the same model and `cls` pooling. No local embedding.
 4. **Export.** Write article JSON files plus a small manifest, and the vectors with their metadata (title, source, year) ready for upload.
 5. **Infra with OpenTofu** in `infra/`: R2 bucket and Vectorize index (384 dimensions, cosine). Own state key, scoped API token, no secrets in code. Never declare anything another state already manages.
-6. **Worker** (`worker/`, Python): `GET /api/match` takes the comment, embeds it, queries Vectorize (filtering on the light flag), reads articles from R2, returns the article and two rail stories. Keep `random`, `well-known` and by-id endpoints. `wrangler.jsonc` has the assets, bindings and `GENTLE_ONLY`.
+6. **Worker** (`worker/`, Python): `GET /api/match` takes the comment, embeds it, queries Vectorize (filtering on the light flag), reads articles from R2, returns the article and its 3 nearest articles for "You might also wonder" (a second Vectorize query using the matched article's own vector, excluding itself). Keep `random`, `well-known` and by-id endpoints. `wrangler.jsonc` has the assets, bindings and `GENTLE_ONLY`.
 7. **Front end:** replace the random pick with the match call; the comment is sent only to the Worker for embedding and is not logged or stored. Real "no match" when the top score is below a threshold.
 8. **Reproducibility:** a Makefile (`make embed`, `make upload`, `make infra`, `make deploy`), `.env.example`, pinned dependencies (`uv.lock`, `package-lock.json`), and `staging` and `production` environments in `wrangler.jsonc`.
 9. **Deploy** after explicit approval. Creating the real resources and deploying are outward-facing, so each needs a yes first.
@@ -58,13 +58,11 @@ The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they ar
 |---|---|
 | Account plan? | **Free** (user confirmed). All free limits above apply. |
 | Can we create a new bucket? Do limits overlap? | A **new R2 bucket** in the same account is fine and free. But the free allowances are **account-wide**: 10 GB R2 storage, 1M writes, Workers requests, Vectorize dimensions and Workers AI neurons are shared with everything else in the account, whatever bucket holds the files. The newspaper needs about 120 MB of R2. Use a separate API token limited to the new bucket. |
-| Python Worker bindings (R2, Vectorize, AI)? | **Not confirmed.** Docs say Python Workers support them, but every Vectorize example found was JavaScript. Settle with a small test Worker before building. |
-| Python Worker CPU on free (10 ms per invocation)? | **Not confirmed.** Network waits do not count; whether Python startup counts is not documented in what I found. Deploy a hello-world Python Worker and read its CPU time in the dashboard. Fallback: Workers Paid (about $5 a month). |
+| Python Worker bindings (R2, Vectorize, AI)? | **Confirmed (14 Dec 2026).** A test Worker (`worker-test/`) used all three from Python: embed with `cls` pooling (384 dims, unit length), query Vectorize, read the article from R2. Notes: `pywrangler dev --remote` is unsupported, so use `remote: true` per binding; binding results may already be Python dicts, so convert only if `to_py` exists. |
+| Python Worker CPU on free (10 ms per invocation)? | **Measured, borderline.** Deployed test Worker (800 ms startup, deleted afterwards), 30 `/match` requests read from `wrangler tail`: min 7 ms, median 9, p90 15, max 21; 11 of 30 over 10 ms. All 40 requests returned 200 and every outcome was `ok`, so the limit was not enforced as a hard cut in this test, but I cannot tell whether that holds. `/hello` alone used 1 to 3 ms. The real Worker does more work per request (rail stories, larger article JSON), so expect higher. Plan for Workers Paid (about $5 a month) or less work per request. |
 | OpenTofu provider supports Vectorize? | **Not confirmed.** The v5 provider is generated from Cloudflare's API schemas, and the Vectorize API has an index create call, so a `cloudflare_vectorize_index` resource is likely. Check the registry docs, or create the index with Wrangler instead. |
-| Local vs Workers AI vectors match? | **Real risk found.** Workers AI `bge-small-en-v1.5` defaults to **`mean` pooling**; Cloudflare recommends `cls`, and says the two are **not compatible**. BGE models are normally used with CLS pooling. So the Worker must call the model with `pooling: "cls"`, and the local job must also use CLS pooling with normalized vectors. Whether Workers AI normalizes its output is not documented in what I found. The 20-article comparison test (step 3) is mandatory, not optional. |
-
 ## Costs
-- One-off: embedding locally is free. Embedding on Workers AI instead would be about $0.12 for 12,500 articles.
+- One-off: embedding the 12,500 articles on Workers AI stayed inside the free daily allowance.
 - Monthly on the free plan: $0. If a paid plan is needed (CPU limit, or to search all 18,123 light or 27,756 articles): about $5 a month plus pennies.
 - Searching all 27,756 on the free plan would need vectors of about 128 dimensions (for example `embeddinggemma-2`, unverified); the light pool of 18,123 would fit at 256 dimensions. Not planned now.
 
@@ -75,4 +73,4 @@ The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they ar
 - The Wikimedia contact in `.env` is approved only for Wikimedia requests; keep it out of docs and scripts.
 
 ## Not in scope here
-A real "other side" story (needs precomputed content, decided separately; the "why you got this" note was removed from the product), and the remaining ingest of recent news.
+The remaining ingest of recent news. (The "why you got this" note and "The other side" story were removed from the product.)

@@ -25,7 +25,7 @@ export function LongformView({ article, onOpen, onAgain }: Props) {
   const body = useMemo(() => prepareBody(article.bodyHtml), [article.bodyHtml]);
   const kind = usePhotoKind(article.images);
   const age = archiveAge(article.publishedAt);
-  const { otherSide, mightWonder } = article.rail;
+  const { nearby } = article.rail;
   return (
     <div className={`${styles.long} rise`}>
       <div className={styles.head}>
@@ -49,10 +49,9 @@ export function LongformView({ article, onOpen, onAgain }: Props) {
         </div>
       </div>
 
-      {(otherSide || mightWonder) && (
+      {nearby.length > 0 && (
         <div className={styles.more}>
-          {otherSide && <RailLink label="The other side" item={otherSide} onOpen={onOpen} />}
-          {mightWonder && <RailLink label="You might also wonder" item={mightWonder} onOpen={onOpen} />}
+          <RailLink label="You might also wonder" items={nearby} onOpen={onOpen} />
         </div>
       )}
     </div>

@@ -25,5 +25,6 @@ export interface Article {
   license: string;
   repostNote: string | null;
   images: ArticleImage[];
-  rail: { otherSide: RailItem | null; mightWonder: RailItem | null };
+  /** Articles nearest in meaning to this one (empty if it has no embedding). */
+  rail: { nearby: RailItem[] };
 }

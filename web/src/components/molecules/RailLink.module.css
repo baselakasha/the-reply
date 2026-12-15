@@ -1,6 +1,8 @@
 .rail { display: flex; flex-direction: column; gap: 0.6rem; border-top: 4px solid var(--ink); padding-top: 0.75rem; }
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
 .link {
   padding: 0; background: none; border: 0; text-align: left; cursor: pointer; color: var(--ink);
   font: 700 1.5rem/1.1 var(--font-head);
 }
 .link:hover { color: var(--pencil); }
+.year { display: block; margin-top: 0.2rem; font: 400 0.8rem/1 var(--font-mono); letter-spacing: 0.08em; color: var(--pencil); }
