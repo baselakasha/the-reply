@@ -7,23 +7,23 @@ import styles from "./CommentSection.module.css";
 
 interface Props {
   phase: Phase;
-  note: string;
-  onNote: (value: string) => void;
+  comment: string;
+  onComment: (value: string) => void;
   onSend: () => void;
   onAgain: () => void;
 }
 
 /** Where the reader writes. The comment is shown back to them; when sent, it is only embedded to pick a story and is never stored. */
-export function CommentSection({ phase, note, onNote, onSend, onAgain }: Props) {
+export function CommentSection({ phase, comment, onComment, onSend, onAgain }: Props) {
   return (
     <section className={styles.section} aria-label="Comments">
       <Slug>Comments</Slug>
-      {phase.kind === "idle" && <CommentForm value={note} onChange={onNote} onSubmit={onSend} />}
-      {phase.kind === "loading" && <CommentEcho note={note} showOwner={false} />}
+      {phase.kind === "idle" && <CommentForm value={comment} onChange={onComment} onSubmit={onSend} />}
+      {phase.kind === "loading" && <CommentEcho comment={comment} showOwner={false} />}
       {phase.kind === "loaded" && (
         <div className={`${styles.after} rise`}>
-          <CommentEcho note={note} />
-          <div><Button onClick={onAgain}>Write another</Button></div>
+          <CommentEcho comment={comment} />
+          <div><Button onClick={onAgain}>Write another comment</Button></div>
         </div>
       )}
     </section>

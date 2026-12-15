@@ -7,7 +7,7 @@ export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () 
     <div className={styles.panel} role="alert">
       <Heading level={2} size="title">Stop the presses.</Heading>
       <p className={styles.text}>{message}</p>
-      <div><Button onClick={onRetry}>Back to the note</Button></div>
+      <div><Button onClick={onRetry}>Back to your comment</Button></div>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function HomePage() {
   const gentleOnly = config?.gentleOnly ?? true;
   const gentle = gentleOnly || chosen;
   const showSwitch = config !== null && !config.gentleOnly;
-  const { note, setNote, phase, send, openArticle, again } = useEdition(gentle);
+  const { comment, setComment, phase, send, openArticle, again } = useEdition(gentle);
   const [showAbout, setShowAbout] = useState(() => localStorage.getItem("reply.about") !== "closed");
 
   const closeAbout = () => {
@@ -36,7 +36,7 @@ export function HomePage() {
     setShowAbout(true);
   };
 
-  const typing = phase.kind === "idle" && note.length > 0;
+  const typing = phase.kind === "idle" && comment.length > 0;
   const status =
     phase.kind === "loading" ? "Choosing a story…" : phase.kind === "idle" ? (typing ? "Setting type…" : "Page 1 · reserved for you") : "Edition No. 1 of 1";
   const article = phase.kind === "loaded" ? phase.article : null;
@@ -45,7 +45,7 @@ export function HomePage() {
     document.title = article ? `${article.title} · ${SITE_NAME}` : SITE_NAME;
   }, [article]);
 
-  const bars = skeletonBars(note.length, phase.kind === "loading");
+  const bars = skeletonBars(comment.length, phase.kind === "loading");
   const longform = article !== null && article.wordCount >= LONGFORM_WORDS;
   const waiting = phase.kind === "idle" || phase.kind === "loading";
 
@@ -72,7 +72,7 @@ export function HomePage() {
         </div>
       )}
       {phase.kind !== "nomatch" && phase.kind !== "error" && (
-        <CommentSection phase={phase} note={note} onNote={setNote} onSend={send} onAgain={again} />
+        <CommentSection phase={phase} comment={comment} onComment={setComment} onSend={send} onAgain={again} />
       )}
     </NewspaperPage>
   );

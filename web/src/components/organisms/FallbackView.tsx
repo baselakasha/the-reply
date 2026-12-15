@@ -47,12 +47,12 @@ export function FallbackView({ fallback, onRead, onAgain }: Props) {
               <button type="button" className={styles.link} onClick={() => onRead(fallback.id)}>{fallback.title}</button>
               <div className={styles.buttons}>
                 <Button onClick={() => onRead(fallback.id)}>Read it anyway</Button>
-                <Button variant="outline" onClick={onAgain}>Try a different note</Button>
+                <Button variant="outline" onClick={onAgain}>Try a different comment</Button>
               </div>
             </div>
           </div>
         ) : (
-          <Button variant="outline" onClick={onAgain}>Try a different note</Button>
+          <Button variant="outline" onClick={onAgain}>Try a different comment</Button>
         )}
       </div>
     </div>

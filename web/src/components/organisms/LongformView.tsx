@@ -45,7 +45,7 @@ export function LongformView({ article, onOpen, onAgain }: Props) {
         <div className={styles.text}>
           <ArticleBody body={body} />
           <Attribution source={article.source} url={article.url} license={article.license} repostNote={article.repostNote} />
-          <div><Button onClick={onAgain}>Write a new note</Button></div>
+          <div><Button onClick={onAgain}>Write a new comment</Button></div>
         </div>
       </div>
 

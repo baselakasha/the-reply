@@ -144,7 +144,7 @@ cd web && npm install && npm run dev               # React app, proxies /api to 
 cd web && npm run build                            # typecheck + production build
 ```
 
-**The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a rubber stamp with the date, and two side stories. "Write another" starts again. The comment is **never sent to the API**; it is only echoed back in the browser.
+**The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. They are written like comments a reader would leave under an article, and each was checked against the live index to bring up related stories. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a rubber stamp with the date and "You might also wonder" (3 nearby stories). "Write another comment" starts again. The comment is sent once, in the request body, only to be embedded; it is not stored or logged, and it is echoed back in the browser. The reader's thing is always called a **comment** in the interface, never a note or message.
 
 **Pages (all driven by one state machine, `web/src/hooks/useEdition.ts`):**
 

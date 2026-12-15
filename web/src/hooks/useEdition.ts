@@ -18,7 +18,7 @@ const MIN_PAUSE_MS = 1200;
  * only to be embedded on the server; it is not stored or logged.
  */
 export function useEdition(gentle: boolean) {
-  const [note, setNote] = useState("");
+  const [comment, setComment] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const runId = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -51,9 +51,9 @@ export function useEdition(gentle: boolean) {
   );
 
   const send = useCallback(() => {
-    if (!note.trim()) return;
-    void start((signal) => fetchMatch(note.trim(), getSeen(), signal));
-  }, [note, start]);
+    if (!comment.trim()) return;
+    void start((signal) => fetchMatch(comment.trim(), getSeen(), signal));
+  }, [comment, start]);
 
   const openArticle = useCallback(
     (articleId: number) => void start((signal) => fetchById(articleId, gentle, signal)),
@@ -63,16 +63,16 @@ export function useEdition(gentle: boolean) {
   const again = useCallback(() => {
     runId.current++;
     controller.current?.abort();
-    setNote("");
+    setComment("");
     setPhase({ kind: "idle" });
   }, []);
 
   /** Dev preview of the "nothing matched" page: open the app with ?preview=nomatch. */
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("preview") !== "nomatch") return;
-    setNote("flamingos");
+    setComment("flamingos");
     void start(() => Promise.reject(new ApiError("preview", 404, "no_match")));
   }, [start]);
 
-  return { note, setNote, phase, send, openArticle, again };
+  return { comment, setComment, phase, send, openArticle, again };
 }

@@ -4,7 +4,13 @@ import { Chip } from "../atoms/Chip";
 import { TextInput } from "../atoms/TextInput";
 import styles from "./CommentForm.module.css";
 
-const EXAMPLES = ["I'm so tired of Mondays", "I want to feel hopeful", "Tell me something weird"];
+// Example comments, written the way a reader would comment under an article. Each was checked against the
+// live index and brings up clearly related stories.
+const EXAMPLES = [
+  "This is why we need to protect the bees. No bees, no food.",
+  "Space is the best thing we spend money on. Mind blown again.",
+  "Great win, they deserved the championship after such a long season.",
+];
 
 interface Props {
   value: string;
@@ -19,10 +25,10 @@ export function CommentForm({ value, onChange, onSubmit }: Props) {
   };
   return (
     <form onSubmit={submit} className={styles.form}>
-      <label htmlFor="note" className="sr-only">Your comment</label>
+      <label htmlFor="comment" className="sr-only">Your comment</label>
       <div className={styles.box}>
         <TextInput
-          id="note"
+          id="comment"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Write a comment. Mood, mutter or topic…"
