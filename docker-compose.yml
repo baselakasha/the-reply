@@ -19,8 +19,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8010", "--reload", "--reload-dir", "api"]
+    volumes:
+      - ./api:/app/api
     environment:
       DATABASE_URL: postgresql://newspaper:newspaper@db:5432/newspaper
+      WATCHFILES_FORCE_POLLING: "true"   # file events don't cross Docker bind mounts reliably
       # true (default): readers only see light stories. false: show the Gentle edition switch.
       GENTLE_ONLY: ${GENTLE_ONLY:-true}
     depends_on:
@@ -28,9 +32,18 @@ services:
         condition: service_healthy
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      target: dev
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    environment:
+      API_URL: http://api:8010
+      CHOKIDAR_USEPOLLING: "true"
     ports:
-      - "8080:80"
+      - "5173:5173"
+    volumes:
+      - ./web:/web
+      - /web/node_modules    # keep the container's own installed packages
     depends_on:
       - api
 

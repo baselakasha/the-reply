@@ -24,7 +24,7 @@ cp .env.example .env                       # fill in what you need
 docker compose up -d db                    # Postgres + pgvector
 uv run python -m ingest.wikinews           # about 15 minutes
 uv run python -m ingest.globalvoices       # about 5 minutes
-docker compose up --build                  # app at http://localhost:8080
+docker compose up --build                  # hot reload at http://localhost:5173
 ```
 
 Scoring the articles (the "famous or fun" ranking and the Gentle filter) needs a TypeSafe key: see `ranking/` and `docs/design.md`.
@@ -38,7 +38,7 @@ scripts/db.sh restore FILE      # replaces the database, asks first
 
 Production runs on Cloudflare (a Python Worker, R2 for the articles, Vectorize for the vectors). Every push to `main` deploys it and tags the release. To rebuild the data and the setup from scratch, follow [docs/rebuild-data.md](docs/rebuild-data.md).
 
-For development with hot reload:
+`docker compose up` reloads the API and the site when you save. To run them outside Docker:
 
 ```bash
 uv run uvicorn api.main:app --port 8010 --reload

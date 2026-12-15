@@ -18,7 +18,7 @@ Real articles only. No AI-written text. The comment is never saved.
 
 ```mermaid
 flowchart LR
-    B[Browser] --> N[nginx + React :8080]
+    B[Browser] --> N[Vite + React :5173]
     N -->|/api| F[FastAPI :8010]
     F --> P[(Postgres + pgvector)]
     I[Ingest scripts] --> P
@@ -52,7 +52,7 @@ Postgres stays on the laptop as the source of truth. Cloudflare holds a read-onl
 
 | | Local now | Production |
 |---|---|---|
-| Web | nginx + React | Worker serves React |
+| Web | Vite dev server + React | Worker serves React |
 | API | FastAPI | Python Worker |
 | Articles | Postgres | R2 |
 | Search | pgvector | Vectorize |
