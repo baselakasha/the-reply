@@ -23,11 +23,12 @@ async function get(path: string, signal?: AbortSignal, init?: RequestInit): Prom
  * The article that best fits the reader's comment. The comment goes in the request body (never the URL)
  * and is only embedded on the server, then dropped: it is not logged or stored.
  */
-export const fetchMatch = (comment: string, signal?: AbortSignal) =>
+export const fetchMatch = (comment: string, seen: number[], signal?: AbortSignal) =>
   get("/api/match", signal, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ comment }),
+    // `seen` lets the server skip stories this reader has already been shown (ids only, from their own browser).
+    body: JSON.stringify({ comment, seen }),
   });
 
 export const fetchRandom = (gentle: boolean, signal?: AbortSignal) =>

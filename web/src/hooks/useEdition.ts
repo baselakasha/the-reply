@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchById, fetchMatch, fetchWellKnown } from "../api/articles";
 import type { Article } from "../api/types";
+import { getSeen, markSeen } from "../lib/seen";
 
 export type Phase =
   | { kind: "idle" }
@@ -32,7 +33,10 @@ export function useEdition(gentle: boolean) {
       const pause = new Promise((resolve) => setTimeout(resolve, MIN_PAUSE_MS));
       try {
         const [article] = await Promise.all([loader(ctl.signal), pause]);
-        if (id === runId.current) setPhase({ kind: "loaded", article });
+        if (id === runId.current) {
+          markSeen(article.id);
+          setPhase({ kind: "loaded", article });
+        }
       } catch (err) {
         if (id !== runId.current || ctl.signal.aborted) return;
         if (err instanceof ApiError && err.code === "no_match") {
@@ -48,7 +52,7 @@ export function useEdition(gentle: boolean) {
 
   const send = useCallback(() => {
     if (!note.trim()) return;
-    void start((signal) => fetchMatch(note.trim(), signal));
+    void start((signal) => fetchMatch(note.trim(), getSeen(), signal));
   }, [note, start]);
 
   const openArticle = useCallback(

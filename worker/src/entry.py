@@ -2,7 +2,8 @@
 
 Routes
   GET  /api/config                 -> {"gentleOnly": bool}
-  POST /api/match  {"comment": ""} -> the article that best fits the comment, or 404 {"error": "no_match"}
+  POST /api/match  {"comment": "", "seen": [ids]} -> an article that fits the comment (random among the best,
+                                   skipping seen ones), or 404 {"error": "no_match"}
   GET  /api/articles/random        -> a random article
   GET  /api/articles/well-known    -> a well-known article (falls back to random until meta/wellknown.json exists)
   GET  /api/articles/{id}          -> one article
@@ -23,6 +24,7 @@ MODEL = "@cf/baai/bge-small-en-v1.5"
 POOLING = "cls"  # must match how the stored vectors were made (embed/workers_ai.py)
 NEARBY = 3
 MAX_COMMENT_CHARS = 1000
+MAX_SEEN = 100  # most recent seen ids the browser may send
 MAX_ID = 30000  # a bit above the largest article id, for random picks
 
 
@@ -106,20 +108,49 @@ class Default(WorkerEntrypoint):
 
     # ---- routes ----------------------------------------------------------------------------------
 
+    def setting(self, name, default):
+        return float(getattr(self.env, name, default))
+
+    def choose(self, matches, seen):
+        """Pick one match: random but weighted to the best, and not one the reader has already seen.
+
+        Tiers, in order: (1) unseen matches scoring within MATCH_MARGIN of the best; (2) any other unseen
+        match (the pool is the top MATCH_POOL within MATCH_WIDE_MARGIN of the best); (3) everything in the
+        pool has been seen, so show them again, but not the one shown last. `matches` is sorted best first.
+        """
+        best = matches[0]["score"]
+        floor = best - self.setting("MATCH_MARGIN", "0.05")
+        near = [m for m in matches if m["score"] >= floor]
+        unseen = lambda ms: [m for m in ms if int(m["id"]) not in seen]
+        pool = unseen(near) or unseen(matches)
+        if not pool:
+            last = seen[-1] if seen else None
+            pool = [m for m in matches if int(m["id"]) != last] or matches
+        # Weights favour higher scores; the small constant keeps weak-but-eligible picks possible.
+        weights = [(m["score"] - floor if m["score"] > floor else 0.0) + 0.02 for m in pool]
+        return random.choices(pool, weights=weights, k=1)[0]
+
     async def match(self, request):
         try:
-            comment = str((py(await request.json()) or {}).get("comment", "")).strip()[:MAX_COMMENT_CHARS]
+            body = py(await request.json()) or {}
+            comment = str(body.get("comment", "")).strip()[:MAX_COMMENT_CHARS]
+            # Ids the reader has already been shown, oldest first (kept in their own browser, never stored here).
+            seen = [int(i) for i in (body.get("seen") or [])[-MAX_SEEN:]]
         except Exception:
             return error("bad_request", 400)
         if not comment:
             return error("bad_request", 400)
         vector = await self.embed(comment)
-        res = py(await self.env.VECTORS.query(js(vector), js({"topK": 1})))
+        pool_size = int(self.setting("MATCH_POOL", "8"))
+        res = py(await self.env.VECTORS.query(js(vector), js({"topK": pool_size})))
         matches = res.get("matches") or []
-        threshold = float(getattr(self.env, "MATCH_THRESHOLD", "0.40"))
-        if not matches or matches[0]["score"] < threshold:
+        # The cutoff only decides match / no match, using the best score. The alternatives are then judged
+        # against the best (Vectorize scores are compressed, so an absolute cutoff would drop them all).
+        if not matches or matches[0]["score"] < self.setting("MATCH_THRESHOLD", "0.40"):
             return error("no_match", 404)
-        return await self.article_response(matches[0]["id"])
+        wide = matches[0]["score"] - self.setting("MATCH_WIDE_MARGIN", "0.15")
+        matches = [m for m in matches if m["score"] >= wide]
+        return await self.article_response(self.choose(matches, seen)["id"])
 
     async def fetch(self, request):
         path = urlparse(request.url).path.rstrip("/")

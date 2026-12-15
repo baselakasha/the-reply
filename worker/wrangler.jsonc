@@ -14,7 +14,12 @@
   // Settings. GENTLE_ONLY is a string: "true" or "false". MATCH_THRESHOLD is the lowest Vectorize score that counts as a match. Vectorize scores run lower than plain cosine similarity: real comments scored 0.38 to 0.63, nonsense 0.35 to 0.48.
   "vars": {
     "GENTLE_ONLY": "true",
-    "MATCH_THRESHOLD": "0.40"
+    "MATCH_THRESHOLD": "0.40",
+    // Variety: each comment picks at random among the best MATCH_POOL results that score within
+    // MATCH_WIDE_MARGIN of the best, favouring those within MATCH_MARGIN, and skips articles the reader has seen.
+    "MATCH_POOL": "8",
+    "MATCH_MARGIN": "0.05",
+    "MATCH_WIDE_MARGIN": "0.15"
   },
 
   // Workers AI always runs on Cloudflare, even in local dev.
