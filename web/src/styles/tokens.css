@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Chomsky";
+  src: url("../fonts/Chomsky.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --paper: #f5f0e5;
   --paper-card: #fbf6ea;
@@ -10,6 +17,6 @@
   --font-body: "Newsreader Variable", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-hand: "Reenie Beanie", "Bradley Hand", cursive;
-  --font-black: "UnifrakturMaguntia", "Fraunces Variable", Georgia, serif;
+  --font-black: "Chomsky", "Fraunces Variable", Georgia, serif;
   --measure: 74rem;
 }

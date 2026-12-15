@@ -167,7 +167,7 @@ cd web && npm run build                            # typecheck + production buil
 - Inline `<figure>` photos are stripped from the body and shown from `article_images`, so each photo carries its credit and licence. The mosaic lists credits under the grid.
 - Every article links to the original and shows licence and repost note.
 - Gentle switch and the dismissed "About" note are remembered in `localStorage`.
-- Fonts are packaged locally (`@fontsource`): Fraunces, Newsreader, IBM Plex Mono, Reenie Beanie, UnifrakturMaguntia.
+- Fonts are packaged locally (`@fontsource`): Fraunces, Newsreader, IBM Plex Mono, Reenie Beanie (all via `@fontsource`), plus Chomsky for the masthead (a local file in `web/src/fonts`).
 - Docker: `Dockerfile.api` (reads `DATABASE_URL`) and `web/Dockerfile` (nginx serves the build and proxies `/api`).
 - Left out of the design: the "How it's made" and "GitHub" links (no destinations yet) and the project name, still the placeholder "The Reply" in `web/src/config.ts`.
 
