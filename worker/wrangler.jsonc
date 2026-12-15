@@ -1,0 +1,26 @@
+{
+  "name": "the-reply",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["python_workers"],
+
+  // The React build (run `npm run build` in ../web first). Only /api/* runs Python; everything else is static.
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Settings. GENTLE_ONLY is a string: "true" or "false". MATCH_THRESHOLD is the lowest Vectorize score that counts as a match. Vectorize scores run lower than plain cosine similarity: real comments scored 0.38 to 0.63, nonsense 0.35 to 0.48.
+  "vars": {
+    "GENTLE_ONLY": "true",
+    "MATCH_THRESHOLD": "0.40"
+  },
+
+  // Workers AI always runs on Cloudflare, even in local dev.
+  "ai": { "binding": "AI" },
+
+  // "remote": true makes local dev use the real bucket and index (there is no local Vectorize).
+  "r2_buckets": [{ "binding": "ARTICLES", "bucket_name": "the-reply-articles", "remote": true }],
+  "vectorize": [{ "binding": "VECTORS", "index_name": "the-reply", "remote": true }]
+}

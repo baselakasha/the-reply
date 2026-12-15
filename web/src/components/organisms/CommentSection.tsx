@@ -13,7 +13,7 @@ interface Props {
   onAgain: () => void;
 }
 
-/** Where the reader writes. The comment stays here: it is shown back to them and never sent anywhere. */
+/** Where the reader writes. The comment is shown back to them; when sent, it is only embedded to pick a story and is never stored. */
 export function CommentSection({ phase, note, onNote, onSend, onAgain }: Props) {
   return (
     <section className={styles.section} aria-label="Comments">

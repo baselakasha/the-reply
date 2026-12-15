@@ -1,0 +1,7 @@
+.env
+.dev.vars
+.wrangler/
+.venv/
+src/vendor/
+python_modules/
+node_modules/

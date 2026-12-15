@@ -34,7 +34,13 @@ def _respond(load, not_found: str):
     return JSONResponse(article, headers={"cache-control": "no-store"})
 
 
-# The reader's comment is never sent here: until search exists, the pick is random.
+# Placeholder for the Cloudflare Worker's POST /api/match: this local API ignores the comment and picks
+# at random. (Real matching runs only on the Worker, which embeds the comment with Workers AI.)
+@app.post("/api/match")
+def post_match():
+    return _respond(lambda c: random_article(c, gentle=GENTLE_ONLY), "no_match")
+
+
 @app.get("/api/articles/random")
 def get_random_article(gentle: bool = False):
     return _respond(lambda c: random_article(c, gentle=gentle or GENTLE_ONLY), "no_match")

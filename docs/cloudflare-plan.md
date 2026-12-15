@@ -38,7 +38,7 @@ Offline, on your machine: ingest -> Jev scoring (existing) -> choose 12,500 -> e
 | R2 storage 10 GB, 1M writes, 10M reads | About 120 MB, 28k writes | Yes |
 | Workers AI, 10,000 neurons a day | About 0.04 neurons per comment | Yes |
 | Workers requests, 100,000 a day | API calls only (static files are free) | Yes |
-| Worker CPU, 10 ms per request | Measured: median 9 ms, p90 15 ms | Borderline, see below |
+| Worker CPU, 10 ms per request | Real Worker measured: `/api/match` median 8 ms, p90 9 ms, max 11 ms | Fits, with little headroom |
 
 The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they are shared with everything else on the account (including any other buckets and Workers in it).
 
@@ -59,7 +59,8 @@ The Worker, R2, Vectorize and Workers AI limits are **account-wide**, so they ar
 | Account plan? | **Free** (user confirmed). All free limits above apply. |
 | Can we create a new bucket? Do limits overlap? | A **new R2 bucket** in the same account is fine and free. But the free allowances are **account-wide**: 10 GB R2 storage, 1M writes, Workers requests, Vectorize dimensions and Workers AI neurons are shared with everything else in the account, whatever bucket holds the files. The newspaper needs about 120 MB of R2. Use a separate API token limited to the new bucket. |
 | Python Worker bindings (R2, Vectorize, AI)? | **Confirmed (14 Dec 2026).** A test Worker (`worker-test/`) used all three from Python: embed with `cls` pooling (384 dims, unit length), query Vectorize, read the article from R2. Notes: `pywrangler dev --remote` is unsupported, so use `remote: true` per binding; binding results may already be Python dicts, so convert only if `to_py` exists. |
-| Python Worker CPU on free (10 ms per invocation)? | **Measured, borderline.** Deployed test Worker (800 ms startup, deleted afterwards), 30 `/match` requests read from `wrangler tail`: min 7 ms, median 9, p90 15, max 21; 11 of 30 over 10 ms. All 40 requests returned 200 and every outcome was `ok`, so the limit was not enforced as a hard cut in this test, but I cannot tell whether that holds. `/hello` alone used 1 to 3 ms. The real Worker does more work per request (rail stories, larger article JSON), so expect higher. Plan for Workers Paid (about $5 a month) or less work per request. |
+| Python Worker CPU on free (10 ms per invocation)? | **Measured on the real deployed Worker (15 Dec 2026), free plan.** 40 `POST /api/match` requests read from `wrangler tail`: min 6 ms, median 8, p90 9, max 11; 2 of 40 over 10 ms. `/api/articles/random`: 4 to 5 ms. Every outcome was `ok`. The earlier test Worker (before the splice-instead-of-parse change) measured median 9, p90 15, max 21. It fits, but with little headroom: a longer article or a slow start could cross 10 ms. If errors appear, Workers Paid (about $5 a month) is the fix. Worker startup time was about 460 ms. |
+| Match cutoff? | **Vectorize scores are not plain cosine.** The same vector scored about 0.15 lower in Vectorize than in pgvector, with the same neighbours. Calibrated on Vectorize scores: real comments 0.38 to 0.63, nonsense 0.35 to 0.48, so the ranges overlap. `MATCH_THRESHOLD` is 0.40, which mainly rejects gibberish and one-word comments. |
 | OpenTofu provider supports Vectorize? | **Not confirmed.** The v5 provider is generated from Cloudflare's API schemas, and the Vectorize API has an index create call, so a `cloudflare_vectorize_index` resource is likely. Check the registry docs, or create the index with Wrangler instead. |
 ## Costs
 - One-off: embedding the 12,500 articles on Workers AI stayed inside the free daily allowance.

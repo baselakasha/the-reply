@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, fetchById, fetchRandom, fetchWellKnown } from "../api/articles";
+import { ApiError, fetchById, fetchMatch, fetchWellKnown } from "../api/articles";
 import type { Article } from "../api/types";
 
 export type Phase =
@@ -13,8 +13,8 @@ export type Phase =
 const MIN_PAUSE_MS = 1200;
 
 /**
- * The reader's edition: write a comment, send it, get an article. The comment stays in this browser;
- * it is never sent to the API (there is no search yet, so the pick is random).
+ * The reader's edition: write a comment, send it, get the article that fits it. The comment is sent once,
+ * only to be embedded on the server; it is not stored or logged.
  */
 export function useEdition(gentle: boolean) {
   const [note, setNote] = useState("");
@@ -48,8 +48,8 @@ export function useEdition(gentle: boolean) {
 
   const send = useCallback(() => {
     if (!note.trim()) return;
-    void start((signal) => fetchRandom(gentle, signal));
-  }, [note, gentle, start]);
+    void start((signal) => fetchMatch(note.trim(), signal));
+  }, [note, start]);
 
   const openArticle = useCallback(
     (articleId: number) => void start((signal) => fetchById(articleId, gentle, signal)),

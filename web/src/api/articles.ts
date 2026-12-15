@@ -10,8 +10,8 @@ export class ApiError extends Error {
   }
 }
 
-async function get(path: string, signal?: AbortSignal): Promise<Article> {
-  const res = await fetch(path, { signal });
+async function get(path: string, signal?: AbortSignal, init?: RequestInit): Promise<Article> {
+  const res = await fetch(path, { signal, ...init });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new ApiError(`The newsroom is closed (HTTP ${res.status}).`, res.status, body?.error ?? null);
@@ -19,7 +19,17 @@ async function get(path: string, signal?: AbortSignal): Promise<Article> {
   return (await res.json()) as Article;
 }
 
-// The reader's comment is deliberately never sent: until search exists the pick is random.
+/**
+ * The article that best fits the reader's comment. The comment goes in the request body (never the URL)
+ * and is only embedded on the server, then dropped: it is not logged or stored.
+ */
+export const fetchMatch = (comment: string, signal?: AbortSignal) =>
+  get("/api/match", signal, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ comment }),
+  });
+
 export const fetchRandom = (gentle: boolean, signal?: AbortSignal) =>
   get(`/api/articles/random?gentle=${gentle}`, signal);
 
