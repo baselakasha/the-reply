@@ -12,6 +12,8 @@ import { HomePage } from "./pages/HomePage";
 import "./styles/tokens.css";
 import "./styles/global.css";
 
+console.log(`The Reply ${__APP_VERSION__} (${__APP_COMMIT__})`);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <HomePage />

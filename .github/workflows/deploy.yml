@@ -8,8 +8,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# "write" is only used to push the release tag after a successful deploy.
 permissions:
-  contents: read
+  contents: write
 
 # One deploy at a time. A running deploy is never cancelled half way; the next one waits.
 concurrency:
@@ -29,6 +30,14 @@ jobs:
     steps:
       # Actions are pinned to exact commits (the version is in the comment), because this job holds a deploy token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history, to number the release from the commit count
+
+      # Release tag: v1.<number of commits on main>. It only grows, so every push gets a new, unique tag.
+      - name: Work out the release tag
+        run: |
+          echo "APP_VERSION=v1.$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          echo "APP_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -67,6 +76,13 @@ jobs:
           curl -fsS -X POST "$SITE_URL/api/match" -H 'content-type: application/json' \
             -d '{"comment":"This is why we need to protect the bees. No bees, no food.","seen":[]}' > match.json
           python3 -c "import json; d = json.load(open('match.json')); assert d['id'] and d['rail']['nearby'], d; print('matched:', d['title'])"
+
+      # Tag only after the deploy and smoke test passed, so a tag always means "this was live".
+      - name: Create the release tag
+        run: |
+          git tag "$APP_VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/$APP_VERSION"
+          echo "::notice::Released $APP_VERSION ($APP_COMMIT)"
 
       - name: Note when the smoke test is skipped
         if: vars.SITE_URL == ''
