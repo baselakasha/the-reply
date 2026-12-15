@@ -43,24 +43,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: code/web/package-lock.json
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Build the web app (typecheck + build)
-        working-directory: web
+        working-directory: code/web
         run: |
           npm ci
           npm run build
 
       - name: Check the Worker (syntax, then a deploy dry run that validates the config and bundle)
-        working-directory: worker
+        working-directory: code/worker
         run: |
           python3 -m py_compile src/entry.py
           uv run pywrangler deploy --dry-run
 
       - name: Deploy to Cloudflare
-        working-directory: worker
+        working-directory: code/worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

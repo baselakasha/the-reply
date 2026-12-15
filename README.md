@@ -21,19 +21,20 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node.
 
 ```bash
 cp .env.example .env                       # fill in what you need
+cd code
 docker compose up -d db                    # Postgres + pgvector
 uv run python -m ingest.wikinews           # about 15 minutes
 uv run python -m ingest.globalvoices       # about 5 minutes
 docker compose up --build                  # hot reload at http://localhost:5173
 ```
 
-Scoring the articles (the "famous or fun" ranking and the Gentle filter) needs a TypeSafe key: see `ranking/` and `docs/design.md`.
+Scoring the articles (the "famous or fun" ranking and the Gentle filter) needs a TypeSafe key: see `code/ranking/` and `docs/design.md`.
 
 Back up or restore the local database (it holds the paid-for scores):
 
 ```bash
-scripts/db.sh backup            # writes data/backups/newspaper-<time>.dump
-scripts/db.sh restore FILE      # replaces the database, asks first
+code/scripts/db.sh backup       # writes data/backups/newspaper-<time>.dump
+code/scripts/db.sh restore FILE # replaces the database, asks first
 ```
 
 Production runs on Cloudflare (a Python Worker, R2 for the articles, Vectorize for the vectors). Every push to `main` deploys it and tags the release. To rebuild the data and the setup from scratch, follow [docs/rebuild-data.md](docs/rebuild-data.md).
@@ -41,11 +42,14 @@ Production runs on Cloudflare (a Python Worker, R2 for the articles, Vectorize f
 `docker compose up` reloads the API and the site when you save. To run them outside Docker:
 
 ```bash
+cd code
 uv run uvicorn api.main:app --port 8010 --reload
 cd web && npm install && npm run dev
 ```
 
 ## How it is built
+
+All source code is in `code/`. Docs are in `docs/`.
 
 - `ingest/` downloads and cleans articles into Postgres.
 - `ranking/` scores every article once with [TypeSafe](https://typesafe.ai)'s Jev model. The ranking is computed in code from those answers.

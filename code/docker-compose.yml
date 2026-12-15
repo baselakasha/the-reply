@@ -1,3 +1,5 @@
+name: newspaper   # keeps the existing database volume (newspaper_pgdata) now that the file is in code/
+
 services:
   db:
     image: pgvector/pgvector:pg17

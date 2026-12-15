@@ -32,7 +32,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--missing-only", action="store_true", help="list the bucket first and upload only what is absent")
     args = ap.parse_args()
-    env = read_env(".env")
+    env = read_env(str(Path(__file__).resolve().parents[2] / ".env"))
     acct, token = env["CLOUDFLARE_ACCOUNT_ID"], env["CLOUDFLARE_API_TOKEN"]
     base = f"https://api.cloudflare.com/client/v4/accounts/{acct}/r2/buckets/{args.bucket}/objects/articles"
     files = sorted((args.export_dir / "articles").glob("*.json"))

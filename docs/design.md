@@ -47,6 +47,8 @@ flowchart LR
 
 ## Ingestion
 
+Run every command in this document from the `code/` folder.
+
 ```
 uv run python -m ingest.wikinews        # dump + API, about 15 min the first time (image lookups dominate)
 uv run python -m ingest.globalvoices    # about 5 min
@@ -84,7 +86,7 @@ Embeddings and mood tags are added in a later step.
 
 All 27,756 articles were scored once with TypeSafe's Jev (`jev-1.14.0`, about $0.91 in total across two runs). Each article gets 7 answers from its title, topics and first ~150 words: six yes/no probabilities (funny, surprising, human interest, famous figure, major event, routine report) and an "engaging" score on four levels. Raw answers sit in `article_scores`; the rank is computed from them in code, so weights can change without new API calls.
 
-- Questions, thresholds and weights: `ranking/questions.py` (one file on purpose).
+- Questions, thresholds and weights: `code/ranking/questions.py` (one file on purpose).
 - Rerun or resume scoring: `uv run python -m ranking.score_all` (skips articles already scored by the same model).
 - See the best and worst: `uv run python -m ranking.rank --top 25 [--source ...] [--category ...]`.
 - A routine report is only penalised when it is not famous, so a famous sports result keeps its rank.
@@ -136,9 +138,9 @@ The LLM is only used per reader (interpreting the comment, optional rerank, blur
 The full flow from the "The Reply" design, with a **random pick instead of search**. Plan: `docs/mvp-plan.md`.
 
 ```
-docker compose up --build                          # everything: http://localhost:8080 (db, api, web)
+docker compose up --build                          # everything with hot reload: http://localhost:5173 (db, api, web)
 
-# or, for development with hot reload (db must be up: docker compose up -d db)
+# or outside Docker (db must be up: docker compose up -d db)
 uv run uvicorn api.main:app --port 8010 --reload   # API
 cd web && npm install && npm run dev               # React app, proxies /api to port 8010
 cd web && npm run build                            # typecheck + production build
@@ -146,7 +148,7 @@ cd web && npm run build                            # typecheck + production buil
 
 **The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. They are written like comments a reader would leave under an article, and each was checked against the live index to bring up related stories. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a rubber stamp with the date and "You might also wonder" (3 nearby stories). "Write another comment" starts again. The comment is sent once, in the request body, only to be embedded; it is not stored or logged, and it is echoed back in the browser. The reader's thing is always called a **comment** in the interface, never a note or message.
 
-**Pages (all driven by one state machine, `web/src/hooks/useEdition.ts`):**
+**Pages (all driven by one state machine, `code/web/src/hooks/useEdition.ts`):**
 
 | View | When | Component |
 |---|---|---|
@@ -157,18 +159,18 @@ cd web && npm run build                            # typecheck + production buil
 | Photo treatments | by lead photo size | `PhotoLayout`: none = big letter, wide, tall = beside the headline, small = taped polaroid, several = mosaic with "+N" |
 | Phone | narrow screens | the same components wrap (no separate page) |
 
-**API** (`api/main.py`, all take `?gentle=true`): `GET /api/articles/random`, `/api/articles/well-known` (famous_figure or major_event above 0.8), `/api/articles/{id}`. Each returns the article, its photos and a `rail` with `nearby`: the 3 articles closest in meaning (pgvector cosine distance over `article_embeddings`), shown as "You might also wonder". Picks are random only among the 12,500 embedded articles, so every article has neighbours. Gentle keeps articles with `grim` below 0.3. "The other side" was removed.
+**API** (`code/api/main.py`, all take `?gentle=true`): `GET /api/articles/random`, `/api/articles/well-known` (famous_figure or major_event above 0.8), `/api/articles/{id}`. Each returns the article, its photos and a `rail` with `nearby`: the 3 articles closest in meaning (pgvector cosine distance over `article_embeddings`), shown as "You might also wonder". Picks are random only among the 12,500 embedded articles, so every article has neighbours. Gentle keeps articles with `grim` below 0.3. "The other side" was removed.
 
 **Placeholders until comment matching exists:** the main pick is random. "Nothing matched" only appears through the preview URL or an empty gentle pool.
 
 **Other notes**
-- Atomic design in `web/src/components`: atoms (Button, Chip, Switch, Slug, HandNote, Heading, ArchiveStamp, SkeletonBar, TextInput), molecules (CommentForm, RailLink, PhotoFigure, Polaroid, PhotoMosaic, LetterPlate, Pigeonholes, Attribution, ...), organisms (Masthead, StoryView, LongformView, FallbackView, SideRail, ...), template `NewspaperPage`, page `HomePage`.
+- Atomic design in `code/web/src/components`: atoms (Button, Chip, Switch, Slug, HandNote, Heading, ArchiveStamp, SkeletonBar, TextInput), molecules (CommentForm, RailLink, PhotoFigure, Polaroid, PhotoMosaic, LetterPlate, Pigeonholes, Attribution, ...), organisms (Masthead, StoryView, LongformView, FallbackView, SideRail, ...), template `NewspaperPage`, page `HomePage`.
 - Photo size is not stored in the database, so the treatment is chosen in the browser from the loaded image (`usePhotoKind`).
 - Inline `<figure>` photos are stripped from the body and shown from `article_images`, so each photo carries its credit and licence. The mosaic lists credits under the grid.
 - Every article links to the original and shows licence and repost note.
 - Gentle switch and the dismissed "About" note are remembered in `localStorage`.
 - Fonts are packaged locally (`@fontsource`): Fraunces, Newsreader, IBM Plex Mono, Reenie Beanie, UnifrakturMaguntia.
-- Docker: `Dockerfile.api` (reads `DATABASE_URL`) and `web/Dockerfile` (nginx serves the build and proxies `/api`).
-- Left out of the design: the "How it's made" and "GitHub" links (no destinations yet) and the project name, still the placeholder "The Reply" in `web/src/config.ts`.
+- Docker: `code/Dockerfile.api` (reads `DATABASE_URL`) and `code/web/Dockerfile` (the Vite dev server).
+- Left out of the design: the "How it's made" and "GitHub" links (no destinations yet) and the project name, still the placeholder "The Reply" in `code/web/src/config.ts`.
 
 **Gentle-only mode.** The API reads the environment variable `GENTLE_ONLY` (default `true`). When true, every pick is a light story (grim score below 0.3, 18,123 of 27,756 articles) whatever the client asks, opening a grim article by id returns 404, and the front end hides the Gentle edition switch (it asks `GET /api/config`). Set `GENTLE_ONLY=false` to show the switch and let the reader choose. With Docker: `GENTLE_ONLY=false docker compose up -d api`.

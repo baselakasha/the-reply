@@ -13,12 +13,14 @@ flowchart LR
   F --> G
 ```
 
+All commands run from the `code/` folder, except where a step says otherwise. `.env` and `data/` live in the repo root, next to `code/`.
+
 Steps 1 to 3 build the local Postgres database (the source of truth). Steps 4 to 6 copy what the Worker needs to Cloudflare. Step 7 is a normal push to `main`.
 
 ## 0. Set up once
 
 1. Install Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
-2. `cp .env.example .env` and fill it in. For Cloudflare you need an API token with these permissions (Cloudflare dashboard, My Profile, API Tokens), and your account id:
+2. In the repo root, `cp .env.example .env` and fill it in. For Cloudflare you need an API token with these permissions (Cloudflare dashboard, My Profile, API Tokens), and your account id:
    - Workers Scripts: Edit
    - Workers R2 Storage: Edit
    - Vectorize: Edit
@@ -26,9 +28,9 @@ Steps 1 to 3 build the local Postgres database (the source of truth). Steps 4 to
 3. Create the two Cloudflare resources (once per account):
 
 ```bash
-cd worker
-npx wrangler r2 bucket create the-reply-articles --env-file ../.env
-npx wrangler vectorize create the-reply --dimensions=384 --metric=cosine --env-file ../.env
+cd code/worker
+npx wrangler r2 bucket create the-reply-articles --env-file ../../.env
+npx wrangler vectorize create the-reply --dimensions=384 --metric=cosine --env-file ../../.env
 ```
 
 The index must be 384 dimensions with the cosine metric. That is what `@cf/baai/bge-small-en-v1.5` produces.
@@ -48,7 +50,7 @@ uv run python -m ranking.score_all
 uv run python -m ranking.score_extra --min-rank 0.4    # the "grim" answer for the Gentle edition
 ```
 
-Both are resumable. Skip this step by restoring a backup instead: `scripts/db.sh restore FILE`.
+Both are resumable. Skip this step by restoring a backup instead: `scripts/db.sh restore FILE` (from `code/`).
 
 ## 3. Embed (about 2 minutes)
 
@@ -61,16 +63,16 @@ Embeds the best 12,500 light articles on Cloudflare Workers AI and stores the ve
 ## 4. Export
 
 ```bash
-uv run python -m embed.export_articles data/export
+uv run python -m embed.export_articles ../data/export
 ```
 
-Writes `data/export/articles/{id}.json` (12,500 files) and `data/export/vectors.ndjson`. `data/` is git-ignored.
+Writes `data/export/articles/{id}.json` (12,500 files) and `data/export/vectors.ndjson` in the repo root. `data/` is git-ignored.
 
 ## 5. Upload the articles to R2 (about 1 hour)
 
 ```bash
-uv run python -m embed.upload_r2 data/export
-uv run python -m embed.upload_r2 data/export --missing-only --workers 4   # finish anything throttled
+uv run python -m embed.upload_r2 ../data/export
+uv run python -m embed.upload_r2 ../data/export --missing-only --workers 4   # finish anything throttled
 ```
 
 Cloudflare allows about 1,200 API calls per 5 minutes per token, so this is slow and some files get throttled. `--missing-only` lists the bucket and uploads only what is absent. Re-running is always safe.
@@ -80,10 +82,10 @@ Cloudflare allows about 1,200 API calls per 5 minutes per token, so this is slow
 Vectorize accepts 1,000 vectors at a time and throttles bulk inserts (error code 971), so send the file in chunks and wait a minute before repeating any chunk that is refused:
 
 ```bash
-split -l 1000 data/export/vectors.ndjson data/export/vec_
+split -l 1000 ../data/export/vectors.ndjson ../data/export/vec_
 cd worker
-for f in ../data/export/vec_*; do npx wrangler vectorize insert the-reply --file "$f" --env-file ../.env; sleep 10; done
-npx wrangler vectorize info the-reply --env-file ../.env      # expect 12500 vectors
+for f in ../../data/export/vec_*; do npx wrangler vectorize insert the-reply --file "$f" --env-file ../../.env; sleep 10; done
+npx wrangler vectorize info the-reply --env-file ../../.env      # expect 12500 vectors
 ```
 
 ## 7. Deploy
@@ -94,7 +96,7 @@ To deploy by hand instead:
 
 ```bash
 cd web && npm ci && npm run build
-cd ../worker && uv run pywrangler deploy --env-file ../.env
+cd ../worker && uv run pywrangler deploy --env-file ../../.env
 ```
 
 ## Check it worked

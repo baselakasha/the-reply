@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Back up or restore the local Postgres (Docker service "db").
-#   scripts/db.sh backup              -> data/backups/newspaper-YYYYMMDD-HHMMSS.dump  (keeps the last 10)
-#   scripts/db.sh restore FILE        -> replaces the database contents with FILE (asks first)
-#   scripts/db.sh list
+#   code/scripts/db.sh backup         -> data/backups/newspaper-YYYYMMDD-HHMMSS.dump  (keeps the last 10)
+#   code/scripts/db.sh restore FILE   -> replaces the database contents with FILE (asks first)
+#   code/scripts/db.sh list
 set -euo pipefail
-cd "$(dirname "$0")/.."
-DIR=data/backups
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT/code"
+DIR="$ROOT/data/backups"
 mkdir -p "$DIR"
 PSQL=(docker compose exec -T db)
 

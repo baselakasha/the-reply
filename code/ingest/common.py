@@ -7,7 +7,7 @@ import nh3
 import psycopg
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # the repo root, where .env and data/ live
 DSN = os.environ.get("DATABASE_URL", "postgresql://newspaper:newspaper@localhost:5432/newspaper")
 
 

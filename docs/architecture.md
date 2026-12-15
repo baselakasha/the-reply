@@ -99,4 +99,4 @@ Step 2 answers the open questions: do R2, Vectorize and Workers AI work from Pyt
 
 - Fame ranking fix, and weighting picks by rank.
 
-Decided: local development uses the production Vectorize index (option A). The "why you got this" note and "The other side" are removed. "You might also wonder" shows the 3 nearest articles. Database backup is done: `scripts/db.sh backup`.
+Decided: local development uses the production Vectorize index (option A). The "why you got this" note and "The other side" are removed. "You might also wonder" shows the 3 nearest articles. Database backup is done: `code/scripts/db.sh backup`.
