@@ -90,7 +90,7 @@ npx wrangler vectorize info the-reply --env-file ../../.env      # expect 12500 
 
 ## 7. Deploy
 
-Push to `main`. GitHub Actions builds the web app, deploys the Worker and tags the release (see `.github/workflows/deploy.yml`). The repository needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variable `SITE_URL`.
+Push to `main`. GitHub Actions first runs the unit tests (a separate stage; nothing is deployed if one fails), then builds the web app, deploys the Worker and tags the release (see `.github/workflows/deploy.yml`). The repository needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variable `SITE_URL`.
 
 To deploy by hand instead:
 

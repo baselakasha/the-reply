@@ -1,7 +1,9 @@
 name: Build and deploy
 
 # Runs on every commit or merge to main (a merged pull request is a push to main).
-# Build, check, deploy to Cloudflare, then smoke test the live site. Pull requests alone do nothing.
+# Stage 1, test: the unit tests run first, in two jobs that need no secrets. Stage 2, deploy: build, check, deploy to
+# Cloudflare, then smoke test the live site. The deploy job only starts if every test job passed.
+# Pull requests alone do nothing.
 # It can also be started by hand from the Actions tab.
 on:
   push:
@@ -22,7 +24,50 @@ env:
   WRANGLER_HIDE_BANNER: "true"
 
 jobs:
+  # Stage 1. These jobs hold no secrets and can only read the repository. If either fails, nothing is deployed.
+  test-python:
+    name: Test the Worker and the data scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          cache-dependency-glob: code/uv.lock
+
+      # --frozen: use the committed uv.lock exactly, and fail rather than change it.
+      - name: Run the Python tests (Worker picking logic, ingest, ranking, embed scripts)
+        working-directory: code
+        run: uv run --frozen pytest
+
+  test-web:
+    name: Test the front end
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: code/web/package-lock.json
+
+      - name: Typecheck and run the front-end tests
+        working-directory: code/web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+  # Stage 2.
   build-and-deploy:
+    needs: [test-python, test-web]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The "production" environment lets you add approval rules in the repo settings later.

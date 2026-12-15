@@ -144,7 +144,13 @@ docker compose up --build                          # everything with hot reload:
 uv run uvicorn api.main:app --port 8010 --reload   # API
 cd web && npm install && npm run dev               # React app, proxies /api to port 8010
 cd web && npm run build                            # typecheck + production build
+
+# unit tests (no network, no database, no secrets; CI runs the same commands before it deploys)
+uv run pytest                                      # Worker picking logic, ingest, ranking, embed scripts
+cd web && npm test                                 # front end (Vitest + Testing Library); npm run test:watch while editing
 ```
+
+**What the tests cover.** `code/tests/` holds the Python tests. `test_worker.py` loads the real `worker/src/entry.py` with stand-ins for the Cloudflare-only modules and in-memory fakes for Workers AI, Vectorize and R2, so it tests which article a comment gets (`choose`: seen stories, the score margins, the threshold) and every API route. The ingest, ranking and embed tests use inline samples and fake HTTP and database objects. The front-end tests sit next to the code (`*.test.ts`, `*.test.tsx`). Two tests are marked `xfail` because they record known ingest bugs (Wikinews lists and bold/italics are flattened); when someone fixes one, its test starts passing and the suite fails until the marker is removed.
 
 **The flow.** The landing page is an empty skeleton whose lines darken as the reader types (24 characters wakes it). Example chips fill the box. They are written like comments a reader would leave under an article, and each was checked against the live index to bring up related stories. Send shows "Choosing a story…" for at least 1.2 s, then the article loads with a rubber stamp with the date and "You might also wonder" (3 nearby stories). "Write another comment" starts again. The comment is sent once, in the request body, only to be embedded; it is not stored or logged, and it is echoed back in the browser. The reader's thing is always called a **comment** in the interface, never a note or message.
 
