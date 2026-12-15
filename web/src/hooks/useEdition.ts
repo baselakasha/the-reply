@@ -23,8 +23,11 @@ export function useEdition(gentle: boolean) {
   const runId = useRef(0);
   const controller = useRef<AbortController | null>(null);
 
+  // Browser history: each step is its own entry, so Back returns to the form and Forward reopens the article.
+  // An entry holds only an article id, never the comment, so the comment still never leaves the page.
   const start = useCallback(
-    async (loader: (signal: AbortSignal) => Promise<Article>) => {
+    async (loader: (signal: AbortSignal) => Promise<Article>, push = true) => {
+      if (push) window.history.pushState({ view: "busy" }, "");
       const id = ++runId.current;
       controller.current?.abort();
       const ctl = new AbortController();
@@ -35,13 +38,17 @@ export function useEdition(gentle: boolean) {
         const [article] = await Promise.all([loader(ctl.signal), pause]);
         if (id === runId.current) {
           markSeen(article.id);
+          window.history.replaceState({ article: article.id }, "");
           setPhase({ kind: "loaded", article });
         }
       } catch (err) {
         if (id !== runId.current || ctl.signal.aborted) return;
         if (err instanceof ApiError && err.code === "no_match") {
           const fallback = await fetchWellKnown(gentle, ctl.signal).catch(() => null);
-          if (id === runId.current) setPhase({ kind: "nomatch", fallback });
+          if (id === runId.current) {
+            window.history.replaceState({ view: "nomatch" }, "");
+            setPhase({ kind: "nomatch", fallback });
+          }
           return;
         }
         setPhase({ kind: "error", message: err instanceof Error ? err.message : "Something went wrong." });
@@ -65,7 +72,26 @@ export function useEdition(gentle: boolean) {
     controller.current?.abort();
     setComment("");
     setPhase({ kind: "idle" });
+    // From an article, keep it one step back; from an error or "nothing matched" page, just replace it.
+    if (window.history.state?.article !== undefined) window.history.pushState({ view: "idle" }, "");
+    else window.history.replaceState({ view: "idle" }, "");
   }, []);
+
+  useEffect(() => {
+    window.history.replaceState({ view: "idle" }, "");
+    const onPop = (e: PopStateEvent) => {
+      const articleId = e.state?.article;
+      if (typeof articleId === "number") {
+        void start((signal) => fetchById(articleId, gentle, signal), false);
+        return;
+      }
+      runId.current++;
+      controller.current?.abort();
+      setPhase({ kind: "idle" });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [start, gentle]);
 
   /** Dev preview of the "nothing matched" page: open the app with ?preview=nomatch. */
   useEffect(() => {
