@@ -1,5 +1,6 @@
 .rail { flex: 1 1 18rem; min-width: 0; border-left: 1px solid var(--ink); padding-left: 2rem; }
 .stack { display: flex; flex-direction: column; gap: 2.25rem; }
+.stamp { display: flex; justify-content: flex-start; padding: 0.4rem 0.5rem 0; }
 @media (max-width: 62rem) {
   .rail { border-left: 0; padding-left: 0; border-top: 1px solid var(--ink); padding-top: 1.5rem; }
 }

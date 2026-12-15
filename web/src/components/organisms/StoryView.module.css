@@ -1,5 +1,4 @@
 .story { display: flex; flex-direction: column; gap: 1.5rem; }
-.top { display: flex; align-items: center; justify-content: flex-end; gap: 2rem; flex-wrap: wrap; }
 .headline { margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--ink); font-size: inherit; }
 .headRow { display: flex; gap: 1.5rem; align-items: flex-start; }
 .headRow .headline { flex: 1; min-width: 0; }

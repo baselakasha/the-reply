@@ -2,8 +2,6 @@ import { useMemo } from "react";
 import type { Article } from "../../api/types";
 import { usePhotoKind } from "../../hooks/usePhotoKind";
 import { prepareBody } from "../../lib/body";
-import { archiveAge } from "../../lib/format";
-import { ArchiveStamp } from "../atoms/ArchiveStamp";
 import { Heading } from "../atoms/Heading";
 import { ArticleMeta } from "../molecules/ArticleMeta";
 import { Attribution } from "../molecules/Attribution";
@@ -12,17 +10,13 @@ import { ArticleBody } from "./ArticleBody";
 import { PhotoLayout } from "./PhotoLayout";
 import styles from "./StoryView.module.css";
 
-/** A short wire story: stamp, headline, one photo treatment, two justified columns. */
+/** A short wire story: headline, one photo treatment, two justified columns. The stamp sits above the page, over the side rail. */
 export function StoryView({ article }: { article: Article }) {
   const body = useMemo(() => prepareBody(article.bodyHtml), [article.bodyHtml]);
   const kind = usePhotoKind(article.images);
-  const age = archiveAge(article.publishedAt);
   const tall = kind === "tall";
   return (
     <div className={`${styles.story} rise`}>
-      <div className={styles.top}>
-        {article.publishedAt && age && <ArchiveStamp iso={article.publishedAt} tier={age.tier} years={age.years} />}
-      </div>
       <ArticleMeta source={article.source} author={article.author} wordCount={article.wordCount} />
       <div className={tall ? styles.headRow : undefined}>
         {tall && <div className={styles.tall}><PhotoFigure image={article.images[0]} /></div>}
