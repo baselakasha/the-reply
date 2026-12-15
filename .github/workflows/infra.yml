@@ -1,0 +1,62 @@
+name: Infrastructure (OpenTofu)
+
+# Manual only. Nothing here runs on a push or a pull request: you start it from the Actions tab, and every job
+# refuses to run for anyone but the repository owner.
+#
+# Stages: validate -> plan -> apply. Validate and plan always run. Apply runs only if you tick "Apply".
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the changes after the plan (leave unticked to stop after the plan)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time, and never cancel an apply half way.
+concurrency:
+  group: infra
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  TOFU_CLOUDFLARE_API_TOKEN: ${{ secrets.TOFU_CLOUDFLARE_API_TOKEN }}
+  TOFU_STATE_ACCESS_KEY_ID: ${{ secrets.TOFU_STATE_ACCESS_KEY_ID }}
+  TOFU_STATE_SECRET_ACCESS_KEY: ${{ secrets.TOFU_STATE_SECRET_ACCESS_KEY }}
+
+jobs:
+  validate:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Pinned to an exact commit (the version is in the comment), because these jobs hold infrastructure tokens.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check formatting
+        run: infra/tofu.sh fmt -check -diff
+      - name: Validate the configuration
+        run: infra/tofu.sh validate
+
+  plan:
+    needs: validate
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Read-only: it shows what would change and saves nothing. (A saved plan file would contain the token values.)
+      - name: Plan
+        run: infra/tofu.sh plan -input=false -lock-timeout=60s
+
+  apply:
+    needs: plan
+    if: github.actor == github.repository_owner && inputs.apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Plans again just before changing anything, so it acts on the current state of Cloudflare.
+      - name: Apply
+        run: infra/tofu.sh apply -input=false -auto-approve -lock-timeout=60s

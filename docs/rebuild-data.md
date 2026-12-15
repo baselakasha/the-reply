@@ -25,15 +25,15 @@ Steps 1 to 3 build the local Postgres database (the source of truth). Steps 4 to
    - Workers R2 Storage: Edit
    - Vectorize: Edit
    - Workers AI: Read
-3. Create the two Cloudflare resources (once per account):
+   The token also needs **Account API Tokens: Edit** for the next step only (it creates two narrower tokens). You can drop that permission afterwards.
+3. Create the Cloudflare resources with OpenTofu (once per account). From the repo root:
 
 ```bash
-cd code/worker
-npx wrangler r2 bucket create the-reply-articles --env-file ../../.env
-npx wrangler vectorize create the-reply --dimensions=384 --metric=cosine --env-file ../../.env
+uv run --no-project infra/bootstrap.py    # state bucket + two scoped tokens, written to .env
+infra/tofu.sh apply                       # R2 articles bucket + Vectorize index
 ```
 
-The index must be 384 dimensions with the cosine metric. That is what `@cf/baai/bge-small-en-v1.5` produces.
+See [infra.md](infra.md). On an account that already has these two resources from an older setup, `tofu apply` would fail with "already exists": adopt them first with `import` blocks, as described there.
 
 ## 1. Ingest (about 20 minutes)
 
@@ -108,7 +108,3 @@ curl -s -X POST https://<your-worker>.workers.dev/api/match \
 ```
 
 You should get a bee story back.
-
-## Not yet code
-
-The R2 bucket and the Vectorize index are still created by the two commands in step 0. Turning them into OpenTofu is the next step towards a fully declarative setup (see `docs/cloudflare-plan.md`).

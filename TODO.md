@@ -1,6 +1,5 @@
 # To do
 
-- [ ] Add OpenTofu for the R2 bucket and the Vectorize index, which are created by hand today. Decide where the state lives.
 - [ ] Add dependency security scanning, for example Dependabot and an audit step in the deploy workflow. Fail the build on serious known vulnerabilities.
 - [ ] Add unit tests for the Worker's picking logic, the front end and the data scripts. Run them in the deploy workflow before anything is deployed.
 - [ ] Add Umami analytics to the web app. Track page views only, and never send the comment.
