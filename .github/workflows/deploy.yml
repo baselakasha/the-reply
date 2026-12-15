@@ -1,0 +1,73 @@
+name: Build and deploy
+
+# Runs on every commit or merge to main (a merged pull request is a push to main).
+# Build, check, deploy to Cloudflare, then smoke test the live site. Pull requests alone do nothing.
+# It can also be started by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time. A running deploy is never cancelled half way; the next one waits.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+  WRANGLER_HIDE_BANNER: "true"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The "production" environment lets you add approval rules in the repo settings later.
+    environment: production
+    steps:
+      # Actions are pinned to exact commits (the version is in the comment), because this job holds a deploy token.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Build the web app (typecheck + build)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Check the Worker (syntax, then a deploy dry run that validates the config and bundle)
+        working-directory: worker
+        run: |
+          python3 -m py_compile src/entry.py
+          uv run pywrangler deploy --dry-run
+
+      - name: Deploy to Cloudflare
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: uv run pywrangler deploy
+
+      - name: Smoke test the live site
+        if: vars.SITE_URL != ''
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          for i in $(seq 1 12); do curl -fsS "$SITE_URL/api/config" && break; sleep 5; done
+          curl -fsS "$SITE_URL/" -o /dev/null
+          curl -fsS -X POST "$SITE_URL/api/match" -H 'content-type: application/json' \
+            -d '{"comment":"This is why we need to protect the bees. No bees, no food.","seen":[]}' > match.json
+          python3 -c "import json; d = json.load(open('match.json')); assert d['id'] and d['rail']['nearby'], d; print('matched:', d['title'])"
+
+      - name: Note when the smoke test is skipped
+        if: vars.SITE_URL == ''
+        run: echo "::notice::Deployed, but the smoke test was skipped. Set the repository variable SITE_URL to enable it."
