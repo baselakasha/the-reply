@@ -12,8 +12,10 @@
   },
 
   // The site's own domain. A custom domain makes Cloudflare create the DNS record and the certificate itself.
-  // The zone (thereply.news) must be on this Cloudflare account. The workers.dev address keeps working too.
+  // The zone (thereply.news) must be on this Cloudflare account.
   "routes": [{ "pattern": "thereply.news", "custom_domain": true }],
+  // Setting "routes" turns the workers.dev address off unless this is explicit. Keep it on: SITE_URL still points there.
+  "workers_dev": true,
 
   // Settings. GENTLE_ONLY is a string: "true" or "false". MATCH_THRESHOLD is the lowest Vectorize score that counts as a match. Vectorize scores run lower than plain cosine similarity: real comments scored 0.38 to 0.63, nonsense 0.35 to 0.48.
   "vars": {
