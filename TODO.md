@@ -6,7 +6,7 @@
 
 - [x] Add analytics. Done with Cloudflare Web Analytics (visits) and Workers Analytics Engine (activity) instead of Umami, see `docs/analytics.md`. Never sends the comment. {cm:2026-12-16}
 
-- [ ] Add a domain name for the site instead of the workers.dev address. Point it at the Worker and update the `SITE_URL` variable in GitHub.
+- [x] Add a domain name for the site instead of the workers.dev address. Point it at the Worker and update the `SITE_URL` variable in GitHub. {cm:2026-12-16}
 
 - [ ] Make matching fit as a reply, not just by topic. Build a test set of about 50 comments first, then embed likely reader replies for each article.
 
