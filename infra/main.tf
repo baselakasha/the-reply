@@ -33,3 +33,20 @@ resource "restapi_object" "vectorize_index" {
     ignore_changes = all
   }
 }
+
+# Cloudflare Web Analytics for the site: visits, with no cookies. The beacon script itself is in code/web/index.html
+# (automatic injection does not reach pages a Worker serves from cached static assets), so auto_install stays off.
+resource "cloudflare_web_analytics_site" "site" {
+  account_id   = var.cloudflare_account_id
+  zone_tag     = var.site_zone_id
+  auto_install = false
+
+  lifecycle {
+    prevent_destroy = true # a new site gets a new token, which would have to be pasted into index.html again
+  }
+}
+
+# The public token for the beacon tag in code/web/index.html. It is not a secret: it is in every page's HTML.
+output "web_analytics_site_token" {
+  value = cloudflare_web_analytics_site.site.site_token
+}

@@ -1,4 +1,4 @@
-"""One-off bootstrap for OpenTofu: the state bucket and the two API tokens it needs.
+"""Bootstrap for OpenTofu: the state bucket and the two API tokens it needs.
 
 OpenTofu cannot create its own state bucket or the keys it stores state with, so this
 script does it once, using the broad CLOUDFLARE_API_TOKEN from the root .env (it needs
@@ -6,7 +6,8 @@ script does it once, using the broad CLOUDFLARE_API_TOKEN from the root .env (it
 
     uv run --no-project infra/bootstrap.py
 
-It is safe to run again: it reuses the bucket, and it never creates a token twice.
+It is safe to run again: it reuses the bucket, never creates a token twice, and brings the permissions of an
+existing token up to date (so adding a permission here needs no new token and no new secret).
 The secrets are written to the root .env and are never printed.
 """
 
@@ -29,6 +30,8 @@ INFRA_TOKEN_NAME = "the-reply-tofu-infra"
 R2_ITEM_WRITE = "Workers R2 Storage Bucket Item Write"  # read + write objects, scoped to one bucket
 R2_STORAGE_WRITE = "Workers R2 Storage Write"  # create and manage buckets
 VECTORIZE_WRITE = "Vectorize Write"
+SETTINGS_READ = "Account Settings Read"  # Web Analytics sites are managed through these two (found by trying them)
+SETTINGS_WRITE = "Account Settings Write"
 
 
 def read_env() -> dict[str, str]:
@@ -86,10 +89,24 @@ def main() -> None:
         print(f"bucket {STATE_BUCKET}: created")
 
     groups = {g["name"]: g["id"] for g in must(call("GET", f"/accounts/{account}/tokens/permission_groups", broad), "Listing permission groups")}
-    existing = {t["name"] for t in must(call("GET", f"/accounts/{account}/tokens", broad), "Listing tokens")}
+    tokens = must(call("GET", f"/accounts/{account}/tokens", broad), "Listing tokens")
+    existing = {t["name"] for t in tokens}
+
+    def sync_permissions(name: str, policy: dict) -> None:
+        """Make an existing token's permissions match the policy. The token value does not change."""
+        token = next((t for t in tokens if t["name"] == name), None)
+        if token is None:
+            return
+        have = {g["id"] for p in token["policies"] for g in p["permission_groups"]}
+        want = {g["id"] for g in policy["permission_groups"]}
+        if have == want:
+            return
+        must(call("PUT", f"/accounts/{account}/tokens/{token['id']}", broad, {"name": name, "policies": [policy]}), f"Updating token {name}")
+        print(f"token {name}: permissions updated")
 
     def make_token(name: str, env_keys: tuple[str, ...], policy: dict) -> dict | None:
         if all(env.get(k) for k in env_keys):
+            sync_permissions(name, policy)
             print(f"token {name}: already in .env, left alone")
             return None
         if name in existing:
@@ -113,14 +130,14 @@ def main() -> None:
         set_env("TOFU_STATE_ACCESS_KEY_ID", state["id"])
         set_env("TOFU_STATE_SECRET_ACCESS_KEY", hashlib.sha256(state["value"].encode()).hexdigest())
 
-    # 3. Infra token: what the Cloudflare provider needs to manage buckets and the Vectorize index.
+    # 3. Infra token: what the Cloudflare provider needs to manage buckets, the Vectorize index and Web Analytics.
     infra = make_token(
         INFRA_TOKEN_NAME,
         ("TOFU_CLOUDFLARE_API_TOKEN",),
         {
             "effect": "allow",
             "resources": {f"com.cloudflare.api.account.{account}": "*"},
-            "permission_groups": [{"id": groups[R2_STORAGE_WRITE]}, {"id": groups[VECTORIZE_WRITE]}],
+            "permission_groups": [{"id": groups[n]} for n in (R2_STORAGE_WRITE, VECTORIZE_WRITE, SETTINGS_READ, SETTINGS_WRITE)],
         },
     )
     if infra:

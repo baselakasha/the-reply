@@ -11,17 +11,11 @@ static assets, so the site is registered with `auto_install` off). The beacon to
 beacon only counts visits to `thereply.news`, not the workers.dev address, and it never sees a comment: the comment goes
 only to `/api/match`.
 
-Set up once, with the root `.env` token (it needs the Account Analytics edit permission): register the site, then copy its
-token into the tag in `index.html`.
-
-```bash
-ZONE=$(curl -s "https://api.cloudflare.com/client/v4/zones?name=thereply.news" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -r '.result[0].id')
-curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/rum/site_info" \
-  -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" \
-  --data "{\"zone_tag\":\"$ZONE\",\"auto_install\":false}"    # the answer contains site_token
-```
-
-Or in the dashboard: Analytics & Logs, Web Analytics, add the site, choose the manual snippet. Read the numbers there.
+The site is declared in OpenTofu (`cloudflare_web_analytics_site` in `infra/main.tf`, see [infra.md](infra.md)), so
+`infra/tofu.sh apply` creates it and `infra/tofu.sh output web_analytics_site_token` prints its public token for the tag in
+`index.html`. It was first created by hand and then imported. Its token needs Account Settings Read and Write, which
+`infra/bootstrap.py` grants. To set it up by hand instead, use the dashboard (Analytics & Logs, Web Analytics, add the site,
+manual snippet) or `POST /accounts/{id}/rum/site_info` with `{"zone_tag": "...", "auto_install": false}`.
 
 ## Activity: Workers Analytics Engine
 
