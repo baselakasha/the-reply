@@ -5,20 +5,23 @@ what a reader wrote.**
 
 ## Visits: Cloudflare Web Analytics
 
-Page views, visitors, countries, referrers and page speed for `thereply.news`. Cloudflare adds its small script to the
-pages itself (automatic setup, because the domain goes through Cloudflare), so there is nothing in this repo to deploy.
-It only covers the custom domain, not the workers.dev address.
+Page views, visitors, countries, referrers and page speed for `thereply.news`. The page loads Cloudflare's small beacon
+script, added by hand in `code/web/index.html` (automatic injection did not work for pages a Worker serves from its cached
+static assets, so the site is registered with `auto_install` off). The beacon token in that tag is public by design. The
+beacon only counts visits to `thereply.news`, not the workers.dev address, and it never sees a comment: the comment goes
+only to `/api/match`.
 
-Set up once, from the root `.env` token (it needs the Account Analytics edit permission):
+Set up once, with the root `.env` token (it needs the Account Analytics edit permission): register the site, then copy its
+token into the tag in `index.html`.
 
 ```bash
 ZONE=$(curl -s "https://api.cloudflare.com/client/v4/zones?name=thereply.news" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | jq -r '.result[0].id')
 curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/rum/site_info" \
   -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "content-type: application/json" \
-  --data "{\"zone_tag\":\"$ZONE\",\"auto_install\":true}"
+  --data "{\"zone_tag\":\"$ZONE\",\"auto_install\":false}"    # the answer contains site_token
 ```
 
-Or in the dashboard: Analytics & Logs, Web Analytics, add the site. Read it there.
+Or in the dashboard: Analytics & Logs, Web Analytics, add the site, choose the manual snippet. Read the numbers there.
 
 ## Activity: Workers Analytics Engine
 
@@ -46,6 +49,10 @@ With the root `.env` token (it can read Analytics Engine), from the repo root:
 set -a; . ./.env; set +a
 sql() { curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \
   -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" --data "$1"; }
+
+# the latest events (timestamp has to be in the SELECT list to ORDER BY it)
+sql "SELECT timestamp, blob1 AS event, blob2 AS outcome, blob3 AS detail, blob4 AS article, double1 AS best
+     FROM the_reply ORDER BY timestamp DESC LIMIT 20"
 
 # comments sent per day, and how many found a story
 sql "SELECT toDate(timestamp) AS day, blob2 AS outcome, SUM(_sample_interval) AS n
