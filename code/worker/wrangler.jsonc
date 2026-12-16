@@ -31,6 +31,9 @@
   // Workers AI always runs on Cloudflare, even in local dev.
   "ai": { "binding": "AI" },
 
+  // Usage numbers (never reader text). The dataset is created on the first write. See docs/analytics.md.
+  "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "the_reply" }],
+
   // "remote": true makes local dev use the real bucket and index (there is no local Vectorize).
   "r2_buckets": [{ "binding": "ARTICLES", "bucket_name": "the-reply-articles", "remote": true }],
   "vectorize": [{ "binding": "VECTORS", "index_name": "the-reply", "remote": true }]

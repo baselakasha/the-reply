@@ -101,11 +101,25 @@ class FakeAI:
         return {"data": [[0.25] * 4]}
 
 
-def make_worker(matches=(), articles=None, nearby=(), fail_nearby=False, **settings):
+class FakeAnalytics:
+    """The Analytics Engine binding: keeps every data point written."""
+
+    def __init__(self, fail=False):
+        self.points, self.fail = [], fail
+
+    def writeDataPoint(self, point):
+        if self.fail:
+            raise RuntimeError("analytics is down")
+        self.points.append(point)
+
+
+def make_worker(matches=(), articles=None, nearby=(), fail_nearby=False, analytics=None, **settings):
     worker = entry.Default()
     articles = articles if articles is not None else {f"articles/{m['id']}.json": json.dumps({"id": int(m["id"])}) for m in matches}
     worker.env = types.SimpleNamespace(AI=FakeAI(), VECTORS=FakeVectors(matches, nearby, fail_nearby),
                                        ARTICLES=FakeBucket(articles), **settings)
+    if analytics is not None:
+        worker.env.ANALYTICS = analytics
     return worker
 
 
@@ -351,6 +365,100 @@ class TestRoutes:
         assert res.status == 503
         assert res.json() == {"error": "server_error", "type": "KeyError"}
         assert "secret" not in res.body
+
+
+# --- usage data (Analytics Engine) ------------------------------------------------------------------------------
+
+def events(analytics):
+    """(event, outcome, detail, article id) of every data point written."""
+    return [tuple(p["blobs"]) for p in analytics.points]
+
+
+class TestUsageData:
+    def test_a_match_records_the_outcome_the_scores_and_the_article(self):
+        stats = FakeAnalytics()
+        worker = make_worker(matches=[vote(7, 0.8), vote(8, 0.5)], analytics=stats)
+        call(worker, "POST", "/api/match", {"comment": "bees", "seen": [1, 2, 3]})
+        match, article = stats.points
+        assert match["blobs"] == ["match", "matched", "", "7"]
+        assert match["doubles"] == [0.8, 1.0, 3.0]  # best score, candidates within the wide margin, stories seen
+        assert article["blobs"] == ["article", "ok", "match", "7"]
+        assert match["indexes"] == ["match"]
+
+    def test_no_match_records_the_best_score_that_fell_short(self):
+        stats = FakeAnalytics()
+        call(make_worker(matches=[vote(1, 0.3)], analytics=stats), "POST", "/api/match", {"comment": "zzz"})
+        assert events(stats) == [("match", "no_match", "", "")]
+        assert stats.points[0]["doubles"][0] == 0.3
+
+    def test_no_match_with_no_candidates_marks_the_score_as_not_applicable(self):
+        stats = FakeAnalytics()
+        call(make_worker(matches=[], analytics=stats), "POST", "/api/match", {"comment": "zzz"})
+        assert stats.points[0]["doubles"][0] == entry.NO_NUMBER
+
+    def test_bad_requests_are_counted(self):
+        stats = FakeAnalytics()
+        worker = make_worker(analytics=stats)
+        call(worker, "POST", "/api/match", {"comment": ""})
+        call(worker, "POST", "/api/match", bad_json=True)
+        assert events(stats) == [("match", "bad_request", "", "")] * 2
+
+    @pytest.mark.parametrize("path, via", [("/api/articles/12", "id"), ("/api/articles/random", "random"),
+                                           ("/api/articles/well-known", "well-known")])
+    def test_each_way_of_reaching_an_article_is_labelled(self, path, via):
+        stats = FakeAnalytics()
+        call(make_worker(articles={"articles/12.json": '{"id": 12}'}, analytics=stats), "GET", path)
+        assert events(stats) == [("article", "ok", via, "12")]
+
+    def test_a_missing_article_is_counted(self):
+        stats = FakeAnalytics()
+        call(make_worker(articles={}, analytics=stats), "GET", "/api/articles/5")
+        assert events(stats) == [("article", "not_found", "id", "5")]
+
+    def test_a_crash_records_only_the_error_type(self):
+        stats = FakeAnalytics()
+        worker = make_worker(matches=[vote(1, 0.8)], analytics=stats)
+
+        async def boom(text):
+            raise KeyError("the reader's secret comment")
+
+        worker.embed = boom
+        call(worker, "POST", "/api/match", {"comment": "the reader's secret comment"})
+        assert events(stats) == [("error", "server_error", "KeyError", "")]
+
+    def test_the_comment_never_reaches_the_usage_data(self):
+        stats = FakeAnalytics()
+        secret = "my private opinion about my neighbour"
+        worker = make_worker(matches=[vote(1, 0.8), vote(2, 0.78)], analytics=stats)
+        call(worker, "POST", "/api/match", {"comment": secret, "seen": []})
+        call(make_worker(matches=[vote(1, 0.1)], analytics=stats), "POST", "/api/match", {"comment": secret})
+        assert stats.points
+        text = json.dumps(stats.points).lower()
+        assert "private" not in text and "neighbour" not in text and secret not in text
+
+    def test_every_data_point_has_the_same_shape(self):
+        stats = FakeAnalytics()
+        worker = make_worker(matches=[vote(1, 0.8)], analytics=stats)
+        call(worker, "POST", "/api/match", {"comment": "bees"})
+        call(worker, "GET", "/api/articles/1")
+        call(worker, "POST", "/api/match", {"comment": ""})
+        for point in stats.points:
+            assert len(point["blobs"]) == 4 and all(isinstance(b, str) for b in point["blobs"])
+            assert len(point["doubles"]) == 3 and all(isinstance(d, float) for d in point["doubles"])
+            assert len(point["indexes"]) == 1
+
+    def test_a_failing_analytics_binding_never_breaks_a_request(self):
+        worker = make_worker(matches=[vote(1, 0.8)], analytics=FakeAnalytics(fail=True))
+        assert call(worker, "POST", "/api/match", {"comment": "bees"}).status == 200
+
+    def test_a_worker_without_the_binding_still_works(self):
+        worker = make_worker(matches=[vote(1, 0.8)])
+        assert not hasattr(worker.env, "ANALYTICS")
+        assert call(worker, "POST", "/api/match", {"comment": "bees"}).status == 200
+
+    def test_the_dataset_is_declared_in_the_worker_config(self):
+        config = (ENTRY.parent.parent / "wrangler.jsonc").read_text()
+        assert '"binding": "ANALYTICS"' in config and '"dataset": "the_reply"' in config
 
 
 # --- pieces ----------------------------------------------------------------------------------------------------

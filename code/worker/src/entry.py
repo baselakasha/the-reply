@@ -11,6 +11,9 @@ Routes
 Every article response carries rail.nearby: the 3 articles closest in meaning. The reader's comment is only
 embedded, then dropped: it is never logged, stored or put in a URL. Everything stored is already "gentle" (light),
 so GENTLE_ONLY only decides whether the UI offers a switch.
+
+Usage numbers go to a Workers Analytics Engine dataset (binding ANALYTICS): counts, outcomes, scores and article
+ids, never any text the reader wrote. See record() and docs/analytics.md.
 """
 import json
 import random
@@ -47,7 +50,28 @@ def error(code, status):
     return json_response({"error": code}, status)
 
 
+NO_NUMBER = -1  # an Analytics Engine number that does not apply to this event (real scores are never negative)
+
+
 class Default(WorkerEntrypoint):
+    def record(self, event, outcome, detail="", article_id="", best=NO_NUMBER, candidates=NO_NUMBER, seen=NO_NUMBER):
+        """Write one usage data point to Analytics Engine. It can never fail a request, and it never takes text.
+
+        Columns: blob1 event, blob2 outcome, blob3 detail (how an article was reached, or an error type), blob4 article
+        id; double1 best match score, double2 candidates considered, double3 how many stories the reader has seen.
+        Only fixed words, numbers and article ids go in. The comment, and anything derived from its words, never does.
+        """
+        try:
+            binding = getattr(self.env, "ANALYTICS", None)
+            if binding is not None:
+                binding.writeDataPoint(js({
+                    "indexes": [event],
+                    "blobs": [event, outcome, str(detail), str(article_id)],
+                    "doubles": [float(best), float(candidates), float(seen)],
+                }))
+        except Exception:
+            pass
+
     async def embed(self, text):
         out = await self.env.AI.run(MODEL, js({"text": [text], "pooling": POOLING}))
         return py(out)["data"][0]
@@ -77,10 +101,13 @@ class Default(WorkerEntrypoint):
         except Exception:
             return []  # the side rail is optional: never fail the whole page for it
 
-    async def article_response(self, article_id):
+    async def article_response(self, article_id, via="id"):
+        """`via` is how the reader got here: match, id, random or well-known (it only labels the usage data)."""
         text = await self.article_text(article_id)
         if text is None:
+            self.record("article", "not_found", via, article_id)
             return error("not_found", 404)
+        self.record("article", "ok", via, article_id)
         rail = json.dumps({"nearby": await self.nearby(article_id)})
         # The stored JSON is one object with no "rail" key, so splice the rail in without parsing it.
         body = text[:-1] + ',"rail":' + rail + "}"
@@ -133,8 +160,10 @@ class Default(WorkerEntrypoint):
             # Ids the reader has already been shown, oldest first (kept in their own browser, never stored here).
             seen = [int(i) for i in (body.get("seen") or [])[-MAX_SEEN:]]
         except Exception:
+            self.record("match", "bad_request")
             return error("bad_request", 400)
         if not comment:
+            self.record("match", "bad_request")
             return error("bad_request", 400)
         vector = await self.embed(comment)
         pool_size = int(self.setting("MATCH_POOL", "8"))
@@ -143,10 +172,14 @@ class Default(WorkerEntrypoint):
         # The cutoff only decides match / no match, using the best score. The alternatives are then judged
         # against the best (Vectorize scores are compressed, so an absolute cutoff would drop them all).
         if not matches or matches[0]["score"] < self.setting("MATCH_THRESHOLD", "0.40"):
+            self.record("match", "no_match", best=matches[0]["score"] if matches else NO_NUMBER, seen=len(seen))
             return error("no_match", 404)
-        wide = matches[0]["score"] - self.setting("MATCH_WIDE_MARGIN", "0.15")
+        best = matches[0]["score"]
+        wide = best - self.setting("MATCH_WIDE_MARGIN", "0.15")
         matches = [m for m in matches if m["score"] >= wide]
-        return await self.article_response(self.choose(matches, seen)["id"])
+        chosen = self.choose(matches, seen)["id"]
+        self.record("match", "matched", article_id=chosen, best=best, candidates=len(matches), seen=len(seen))
+        return await self.article_response(chosen, via="match")
 
     async def fetch(self, request):
         path = urlparse(request.url).path.rstrip("/")
@@ -159,13 +192,14 @@ class Default(WorkerEntrypoint):
                 return await self.match(request)
             if path == "/api/articles/random" and method == "GET":
                 rid = await self.random_id()
-                return await self.article_response(rid) if rid else error("no_match", 404)
+                return await self.article_response(rid, via="random") if rid else error("no_match", 404)
             if path == "/api/articles/well-known" and method == "GET":
                 rid = await self.well_known_id()
-                return await self.article_response(rid) if rid else error("no_match", 404)
+                return await self.article_response(rid, via="well-known") if rid else error("no_match", 404)
             if path.startswith("/api/articles/") and method == "GET":
                 tail = path.rsplit("/", 1)[1]
                 return await self.article_response(tail) if tail.isdigit() else error("not_found", 404)
             return error("not_found", 404)
         except Exception as e:  # never echo request content; the type name is enough to debug
+            self.record("error", "server_error", type(e).__name__)
             return json_response({"error": "server_error", "type": type(e).__name__}, 503)
