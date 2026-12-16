@@ -8,4 +8,4 @@
 .solid:hover:not(:disabled) { background: var(--pencil); border-color: var(--pencil); }
 .outline { background: transparent; color: var(--ink); }
 .outline:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
-.button:disabled { opacity: 0.5; cursor: progress; }
+.button:disabled { opacity: 0.5; cursor: pointer; }

@@ -36,13 +36,7 @@ export function CommentForm({ value, onChange, onSubmit }: Props) {
         />
       </div>
       <div className={styles.row}>
-        <Button type="submit" disabled={!value.trim()}>
-          <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
-            <rect x="3" y="9" width="22" height="10" rx="5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <path d="M10 9v10M18 9v10" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          Send
-        </Button>
+        <Button type="submit" disabled={!value.trim()}>Send</Button>
         <span className={styles.hint}>Never posted or saved. It only finds your story.</span>
       </div>
       <div className={styles.chips}>
