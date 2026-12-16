@@ -3,6 +3,7 @@
 .name {
   text-align: center; padding: 0.6rem 0 0.9rem;
   font: 400 clamp(3.25rem, 8vw, 5.5rem) / 1 var(--font-black);
+  color: #2e1d1f;
 }
 @media (max-width: 40rem) {
   .switch { position: static; display: flex; justify-content: flex-end; }
