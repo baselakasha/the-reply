@@ -31,6 +31,10 @@
   // Workers AI always runs on Cloudflare, even in local dev.
   "ai": { "binding": "AI" },
 
+  // Workers Logs: a searchable record of every request, status and error (dashboard: Workers & Pages, the-reply,
+  // Observability). Request bodies are not logged, so a comment never appears. Traces stay off on purpose.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+
   // Usage numbers (never reader text). The dataset is created on the first write. See docs/analytics.md.
   "analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "the_reply" }],
 
