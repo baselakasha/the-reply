@@ -10,7 +10,7 @@
 
 - [ ] Make matching fit as a reply, not just by topic. Build a test set of about 50 comments first, then embed likely reader replies for each article.
 
-- [ ] Change the banner and the comment box wording so they sound like a comment. They still say "Say how you feel first." and "Mood, mutter or topic…".
+- [x] Change the banner and the comment box wording so they sound like a comment. They still say "Say how you feel first." and "Mood, mutter or topic…". {cm:2026-12-16}
 
 - [ ] Build the well-known fallback list (`meta/wellknown.json` in R2). The "nothing matched" page shows a random story until then.
 

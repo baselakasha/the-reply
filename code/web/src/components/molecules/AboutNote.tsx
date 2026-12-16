@@ -14,7 +14,7 @@ export function AboutNote({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <p className={styles.small}>
-        Say how you feel first. We pick a real, human-written article. Your comment is never posted or saved.
+        Write it like a comment under an article, and the real, human-written story that fits it appears. Your comment is never posted or saved.
       </p>
     </aside>
   );

@@ -31,7 +31,7 @@ export function CommentForm({ value, onChange, onSubmit }: Props) {
           id="comment"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Write a comment. Mood, mutter or topic…"
+          placeholder="Write a comment…"
           autoComplete="off"
         />
       </div>
@@ -43,7 +43,7 @@ export function CommentForm({ value, onChange, onSubmit }: Props) {
           </svg>
           Send
         </Button>
-        <span className={styles.hint}>Never posted. It only picks your story.</span>
+        <span className={styles.hint}>Never posted or saved. It only finds your story.</span>
       </div>
       <div className={styles.chips}>
         {EXAMPLES.map((e) => <Chip key={e} onClick={() => onChange(e)}>{e}</Chip>)}
