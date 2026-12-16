@@ -56,7 +56,7 @@ All source code is in `code/`. Docs are in `docs/`.
 - `api/` is a small FastAPI app.
 - `web/` is React and TypeScript with atomic design.
 - `docs/` holds the design, the MVP plan and the plan for moving to Cloudflare.
-- Analytics is described in [docs/analytics.md](docs/analytics.md): Cloudflare Web Analytics for visits and Workers Analytics Engine for activity. Neither receives what a reader wrote.
+- Analytics is described in [docs/analytics.md](docs/analytics.md): Cloudflare Web Analytics for visits and Workers Analytics Engine for activity. Neither receives what a reader wrote. `uv run --no-project code/scripts/stats.py` opens a usage report in your browser.
 
 ## Notes
 

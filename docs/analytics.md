@@ -37,7 +37,32 @@ Only fixed words, numbers and article ids are recorded. The comment, its length 
 
 ### Reading it
 
-With the root `.env` token (it can read Analytics Engine), from the repo root:
+The quick way is the report script. It builds a page and opens it in your browser:
+
+```bash
+uv run --no-project code/scripts/stats.py              # last 7 days: writes data/stats/report.html and opens it
+uv run --no-project code/scripts/stats.py --days 30    # a longer window
+uv run --no-project code/scripts/stats.py --no-open    # write the page but do not open it
+uv run --no-project code/scripts/stats.py --text       # the same summary in the terminal
+uv run --no-project code/scripts/stats.py --raw        # the latest 30 data points as they were written
+```
+
+The page shows five headline numbers (comments sent, share that found a story, average best score, stories served,
+problems), a stacked chart of comments per day (matched, no match, rejected, with each day's total printed and a hover
+tooltip), the same numbers as a table, the most served stories with titles, how readers reached a story, and any errors.
+It follows your light or dark setting.
+
+- **Reads only.** It uses the root `.env` token (Account Analytics Read) and never prints it.
+- **Private and offline.** The page is one file with no scripts or fonts from the internet, so opening it sends nothing
+  anywhere. It lives in `data/stats/`, which is git-ignored.
+- **Titles.** The dataset holds article ids only. Titles come from `data/export/articles/` (made by
+  `embed.export_articles`). Without that folder you still get the ids.
+- **Counts** use `SUM(_sample_interval)`, so they stay right if Cloudflare ever samples a busy dataset.
+- **Days are UTC**, and a quiet day shows as an empty slot, not a gap in the axis.
+- **Weak matches.** The page counts matches scoring under 0.45, as a hint of how close the 0.40 no-match cut-off is
+  (`WEAK_SCORE` in the script).
+
+For anything else, query the SQL API directly:
 
 ```bash
 set -a; . ./.env; set +a
