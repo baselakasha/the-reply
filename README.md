@@ -62,3 +62,13 @@ All source code is in `code/`. Docs are in `docs/`.
 
 - The dev database password in `docker-compose.yml` is public and the port is bound to localhost only. Do not reuse it anywhere real.
 - The code is MIT licensed (see `LICENSE`). The articles keep their own licences (CC BY, see above), and the article data is not part of this repository.
+
+## Reply benchmark
+
+From `code/`, run `uv run python -m benchmark.evaluate` to preview missing work or rebuild the report from cache. Add `--run` to allow potentially billable calls to Workers AI and TypeSafe Jev. The pilot embeds 20 synthetic comments and judges the ten nearest articles per comment using the local files in `data/export/`. No live reader comments are used.
+
+Open `data/benchmark/report.html` for the results. The JSON results and individual caches live beside it. Rerun after an interruption to reuse completed work. The weighted pick simulates the Worker's default first visit using local cosine scores. Keep the benchmark weights in sync with the Worker when changing its selection logic.
+
+For a live index comparison, run `uv run python -m benchmark.evaluate --vectorize --run` from `code/`. This queries Cloudflare's production index on each run, reuses cached embeddings and judgments, and writes a separate report under `data/benchmark/vectorize/`. The first eight hits come from the Worker's eight-result query. Two additional distinct hits from a ten-result query are for diagnosis only. Article excerpts come from the local export.
+
+See the [pilot baseline and methodology](docs/benchmark.md).
