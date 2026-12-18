@@ -63,6 +63,9 @@ SCORES = {
     "shows_the_point": lambda a: a["shows_the_point"],
     "mean of the three reply-feel questions": lambda a: (a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"]) / 3,
     "reply-feel three + reads_as_reply": lambda a: (a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"] + a["reads_as_reply"]) / 4,
+    "main + bears_on + reply-feel three": lambda a: (a["main_subject"] + a["bears_on"] + a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"]) / 5,
+    "main + reply-feel three": lambda a: (a["main_subject"] + a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"]) / 4,
+    "all eight": lambda a: sum(a[k] for k in ("main_subject", "bears_on", "reads_as_reply", "same_situation", "in_headline", "fitting_reply", "more_than_topic", "shows_the_point")) / 8,
     "mean of all five": lambda a: (a["main_subject"] + a["reads_as_reply"] + a["same_situation"] + a["bears_on"] + a["in_headline"]) / 5,
 }
 WORDS = {"150 words (live)": 150}
