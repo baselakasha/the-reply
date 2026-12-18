@@ -217,3 +217,13 @@ Tag what a text is doing, not what it is about: personal, opinion, news_event, f
 `benchmark.facet_test` fits cosine plus article facets plus article x comment facet interactions against the main-subject label, then reranks the top 8.
 Held-out training comments: first-pick label 0.242 against 0.232 for cosine only (best possible 0.447). On the 120 remarks the first pick changed for 49 and passed
 main subject 21.7% against 20.0%, DeepSeek 41.7% against 40.8% (top three 37.2% against 36.9%). That is within noise. Not deployed.
+
+## Article track record from the judge, used at tune time (18 Dec 2026)
+
+`benchmark.article_prior`: for each article, the mean of (main-subject label minus the comment's average) over the training comments where it was a candidate,
+shrunk towards 0 (2 pseudo-observations). It is a fixed number per article, so production would store it as vector metadata and add `weight * 0.1 * prior` to the cosine.
+Held-out training comments, first-pick label: 0.232 (cosine) to 0.257 / 0.283 / 0.290 at weights 1 / 2 / 4 (best possible 0.447).
+On the 120 remarks, 72% of top-8 candidates had a track record. First pick passes DeepSeek 40.8% (cosine) against 47.5% / 45.8% / 47.5% / 42.5% at weights 1 / 2 / 4 / 8;
+main subject 20.0% against 21.7% / 22.5% / 24.2% / 18.3%; top three DeepSeek 36.9% against 38.1% / 36.9% / 37.5% / 36.7%.
+Gains of about 6 points on the first pick, in the same direction on both test sets, but within what 120 remarks can resolve. Median 1 judged comment per article, so more training comments
+should sharpen it. Not deployed.
