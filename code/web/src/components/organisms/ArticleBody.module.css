@@ -1,6 +1,6 @@
-.body { text-align: justify; hyphens: auto; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; }
+.body { overflow-wrap: anywhere; text-align: justify; hyphens: auto; font-size: 1.125rem; line-height: 1.5; text-wrap: pretty; }
 .body p { margin: 0 0 0.9em; }
-.body > p:first-of-type::first-letter {
+.body > p[data-lead]::first-letter {
   float: left; font: 900 4em/0.78 var(--font-head); padding: 0.5rem 0.6rem 0 0; color: var(--ink);
 }
 .body h2, .body h3, .body h4 {

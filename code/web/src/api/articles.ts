@@ -1,3 +1,4 @@
+import { withUsablePhotos } from "../lib/photos";
 import type { Article } from "./types";
 
 export class ApiError extends Error {
@@ -16,7 +17,7 @@ async function get(path: string, signal?: AbortSignal, init?: RequestInit): Prom
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new ApiError(`The newsroom is closed (HTTP ${res.status}).`, res.status, body?.error ?? null);
   }
-  return (await res.json()) as Article;
+  return withUsablePhotos((await res.json()) as Article);
 }
 
 /**

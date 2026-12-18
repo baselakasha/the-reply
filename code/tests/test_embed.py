@@ -93,7 +93,7 @@ class ExportCursor:
     def execute(self, sql, params=()):
         self.last = (sql, params)
         if "ORDER BY article_id" in sql:
-            self.limit = params[-1]
+            self.limit = None  # the export applies --count itself, after choosing the articles
 
     def fetchall(self):
         ids = self.ids if self.limit is None else self.ids[: self.limit]
@@ -117,7 +117,7 @@ class ExportConn:
         return self.cursor_obj
 
 
-def run_export(monkeypatch, tmp_path, ids, *extra):
+def run_export(monkeypatch, tmp_path, ids, *extra, chosen=None):
     articles = {
         1: {"id": 1, "title": "First", "source": "wikinews", "publishedAt": "2009-03-04T00:00:00+00:00", "rail": {"nearby": []}},
         2: {"id": 2, "title": "T" * 500, "source": "globalvoices", "publishedAt": None, "rail": {"nearby": []}},
@@ -126,6 +126,7 @@ def run_export(monkeypatch, tmp_path, ids, *extra):
     monkeypatch.setattr(export_articles.common, "load_env", lambda: None)
     monkeypatch.setattr(export_articles.common, "connect", lambda: ExportConn(ids))
     monkeypatch.setattr(export_articles.A, "article_by_id", lambda conn, i, gentle: articles[i])
+    monkeypatch.setattr(export_articles, "pick_ids", lambda: chosen if chosen is not None else ids)
     monkeypatch.setattr(sys, "argv", ["export_articles", str(tmp_path / "out"), *extra])
     export_articles.main()
     return tmp_path / "out"
@@ -147,6 +148,11 @@ def test_export_writes_vectors_with_metadata(monkeypatch, tmp_path):
     assert lines[0]["metadata"] == {"title": "First", "source": "wikinews", "year": 2009}
     assert lines[1]["metadata"]["year"] is None  # an article with no date
     assert len(lines[1]["metadata"]["title"]) == 200  # Vectorize metadata is size-limited
+
+
+def test_export_skips_embeddings_that_are_no_longer_chosen(monkeypatch, tmp_path):
+    out = run_export(monkeypatch, tmp_path, [1, 2, 3], chosen=[1, 3])
+    assert sorted(p.name for p in (out / "articles").iterdir()) == ["1.json", "3.json"]
 
 
 def test_export_count_limits_how_many_are_written(monkeypatch, tmp_path):

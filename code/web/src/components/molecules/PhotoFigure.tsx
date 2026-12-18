@@ -4,8 +4,9 @@ import styles from "./PhotoFigure.module.css";
 
 export function photoCredit(image: ArticleImage): string {
   // Many captions already contain the credit; do not print it twice.
-  const creditNotInCaption = image.credit && !(image.caption ?? "").includes(image.credit);
-  return [creditNotInCaption ? image.credit : null, image.licenseNote]
+  const credit = image.credit?.replace(/^(photograph|photo|illustration|image)s?:\s*/i, "").trim();  // the page adds "Photo:"
+  const creditNotInCaption = credit && !(image.caption ?? "").includes(credit);
+  return [creditNotInCaption ? credit : null, image.licenseNote]
     .filter(Boolean)
     .join(" · ");
 }

@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from api import articles as A
-from embed.workers_ai import MODEL, POOL
+from embed.workers_ai import MODEL, POOL, pick_ids
 from ingest import common
 
 def main() -> None:
@@ -25,10 +25,11 @@ def main() -> None:
     with common.connect() as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT article_id FROM article_embeddings WHERE model=%s AND pooling=%s "
-            "ORDER BY article_id LIMIT %s",
-            (MODEL, POOL, args.count),
+            "ORDER BY article_id",
+            (MODEL, POOL),
         )
-        ids = [r[0] for r in cur.fetchall()]
+        chosen = set(pick_ids())  # embeddings of articles that dropped out of the top list stay local, not in the index
+        ids = [r[0] for r in cur.fetchall() if r[0] in chosen][: args.count]
         lines = []
         for i in ids:
             art = A.article_by_id(conn, i, gentle=False)

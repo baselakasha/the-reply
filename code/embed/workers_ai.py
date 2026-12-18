@@ -13,6 +13,7 @@ import time
 import httpx
 
 from ingest import common
+from ranking import questions as q
 from ranking import rank as R
 
 MODEL = "@cf/baai/bge-small-en-v1.5"
@@ -32,9 +33,19 @@ CREATE TABLE IF NOT EXISTS article_embeddings (
 )"""
 
 
+# Source categories that are over-represented in the archive (Global Voices has a very productive Trinidad & Tobago
+# desk): only this many of each are indexed, the most reply-worthy ones.
+CATEGORY_CAPS = {"Trinidad & Tobago": 50}
+
+
 def pick_ids() -> list[int]:
-    rows = [r for r in R.load() if r["answers"].get("grim", 1.0) < LIGHT]
-    return [r["id"] for r in rows[:TARGET]]  # already sorted best first
+    rows = [r for r in R.load() if r["answers"].get("grim", 1.0) < LIGHT]  # already sorted best first
+    for category, cap in CATEGORY_CAPS.items():
+        members = [r for r in rows if category in r.get("categories", [])]
+        best = sorted(members, key=lambda r: -q.reply_rank(r["answers"]) if "everyday" in r["answers"] else 0)[:cap]
+        drop = {r["id"] for r in members} - {r["id"] for r in best}
+        rows = [r for r in rows if r["id"] not in drop]
+    return [r["id"] for r in rows[:TARGET]]
 
 
 def embed(client: httpx.Client, url: str, texts: list[str]) -> list[list[float]]:

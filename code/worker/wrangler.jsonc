@@ -21,10 +21,11 @@
   "vars": {
     "GENTLE_ONLY": "true",
     "MATCH_THRESHOLD": "0.40",
-    // Variety: each comment picks at random among the best MATCH_POOL results that score within
-    // MATCH_WIDE_MARGIN of the best, favouring those within MATCH_MARGIN, and skips articles the reader has seen.
+    // Each comment gets the best match. Offline grading of 120 remarks (docs/benchmark.md) found that picking at random
+    // among near-ties lowered the share of good first replies (14% at margin 0, 9% at 0.05). Variety now comes only from
+    // skipping articles the reader has seen, drawn from the best MATCH_POOL results within MATCH_WIDE_MARGIN of the best.
     "MATCH_POOL": "8",
-    "MATCH_MARGIN": "0.05",
+    "MATCH_MARGIN": "0",
     "MATCH_WIDE_MARGIN": "0.15"
   },
 
