@@ -25,9 +25,11 @@ PRICE = 0.042 / 1e6
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", action="store_true")
+    ap.add_argument("--top", default="top20.json", help="file made by benchmark.depth_top")
+    ap.add_argument("--out", default="depth_matches.json")
     args = ap.parse_args()
     comments = [t for g in COMMENTS.values() for t in g]
-    top = json.loads((OUT / "top20.json").read_text())  # benchmark.depth_top
+    top = json.loads((OUT / args.top).read_text())  # benchmark.depth_top
     jobs = list(grading.article_jobs(top, max(KS), COMMENTS, RUBRIC))
     path = lambda st: grading.cache_path("atomic/cache", q.MODEL, {k: v.model_dump() for k, v in atomic.PICK_QUESTIONS.items()}, st)
     pending = [st for _, _, st in jobs if not path(st).exists()]
@@ -49,7 +51,7 @@ def main():
             first = hits[:k]
             best = max(range(len(first)), key=lambda i: (score[c, first[i][1]], first[i][0]))
             out[f"judge top {k}"][c] = [[1.0, first[best][1]]]
-    (OUT / "depth_matches.json").write_text(json.dumps(out))
+    (OUT / args.out).write_text(json.dumps(out))
     print("saved", list(out))
 
 

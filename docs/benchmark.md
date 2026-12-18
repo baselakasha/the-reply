@@ -260,3 +260,4 @@ Rebuilding the index now needs `wrangler vectorize upsert` (or a fresh insert) o
 
 Past 8 the independent judge barely moves (+2.5 points, three remarks), while the judge's own measure keeps rising, which is partly the judge agreeing with itself.
 Vectorize returns at most 20 with metadata. Judging 20 costs 2.5 times as much per comment, and `MATCH_WIDE_MARGIN` (0.15) would have to be widened too.
+
