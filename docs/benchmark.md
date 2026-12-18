@@ -245,3 +245,18 @@ Measured through `wrangler dev` (remote Workers AI, Vectorize and R2; judge on),
 Time per request, one at a time from a laptop: median 1.02 s without the judge, 1.32 s with it (90th percentile 1.58 s). Cost about $0.0005 a comment.
 The first article changed for 86 of 113 remarks. Not yet live: switching it on means `wrangler secret put TYPESAFE_API_KEY` and `"JUDGE": "true"` in `wrangler.jsonc`.
 Rebuilding the index now needs `wrangler vectorize upsert` (or a fresh insert) of `embed.export_articles` output, which includes the opening.
+
+### How many candidates to judge (18 Dec 2026)
+
+`benchmark.depth_top` (numpy), `benchmark.depth_test --run`, `benchmark.headline_eval --matches .../depth_matches.json --depth 1 --run`. Best of the first K by pick score, 120 remarks, 1,093 extra pairs (about $0.03):
+
+| Judged | DeepSeek rates the first article 3 or above | Main-subject question passes |
+|---:|---:|---:|
+| 1 (cosine only) | 40.8% | 20.0% |
+| 4 | 60.8% | 35.0% |
+| 8 (live) | 66.7% | 41.7% |
+| 12 | 66.7% | 50.8% |
+| 20 | 69.2% | 54.2% |
+
+Past 8 the independent judge barely moves (+2.5 points, three remarks), while the judge's own measure keeps rising, which is partly the judge agreeing with itself.
+Vectorize returns at most 20 with metadata. Judging 20 costs 2.5 times as much per comment, and `MATCH_WIDE_MARGIN` (0.15) would have to be widened too.
