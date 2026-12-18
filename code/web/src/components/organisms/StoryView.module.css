@@ -1,4 +1,7 @@
 .story { display: flex; flex-direction: column; gap: 1.5rem; }
+.metaRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.narrowStamp { padding: 0.25rem 0.5rem; }
+@media (min-width: 62.0625rem) { .narrowStamp { display: none; } }
 .headline { margin: 0; padding-bottom: 1rem; border-bottom: 1px solid var(--ink); font-size: inherit; }
 .headRow { display: flex; gap: 1.5rem; align-items: flex-start; }
 .headRow .headline { flex: 1; min-width: 0; }

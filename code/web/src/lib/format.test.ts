@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveAge, formatDate, readMinutes, stampDate, todayLine, yearOf } from "./format";
+import { archiveAge, bylineText, formatDate, readMinutes, stampDate, todayLine, yearOf } from "./format";
 
 describe("formatDate", () => {
   it("writes the date in full, in UTC", () => {
@@ -60,5 +60,13 @@ describe("yearOf", () => {
     expect(yearOf("2009-03-04T00:00:00Z")).toBe("2009");
     expect(yearOf("2009-12-31T23:59:59Z")).toBe("2009");
     expect(yearOf(null)).toBeNull();
+  });
+});
+
+describe("bylineText", () => {
+  it("adds 'Words by' to a plain name, and leaves a ready-made credit alone", () => {
+    expect(bylineText("Ann Lee")).toBe("Words by Ann Lee");
+    expect(bylineText("Interviews by Georgina Lawton")).toBe("Interviews by Georgina Lawton");
+    expect(bylineText(null)).toBe("Unsigned");
   });
 });

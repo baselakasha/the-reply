@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Article } from "../../api/types";
 import { usePhotoKind } from "../../hooks/usePhotoKind";
 import { prepareBody } from "../../lib/body";
-import { archiveAge } from "../../lib/format";
+import { archiveAge, bylineText } from "../../lib/format";
 import { ArchiveStamp } from "../atoms/ArchiveStamp";
 import { Button } from "../atoms/Button";
 import { Heading } from "../atoms/Heading";
@@ -31,12 +31,14 @@ export function LongformView({ article, onOpen, onAgain }: Props) {
       <div className={styles.head}>
         <div className={styles.photo}>
           <PhotoLayout kind={kind} images={article.images} title={article.title} topic={article.categories[0] ?? null} />
-          {article.publishedAt && age && <ArchiveStamp iso={article.publishedAt} tier={age.tier} years={age.years} />}
         </div>
         <div className={styles.titles}>
           <ArticleMeta source={article.source} author={article.author} wordCount={article.wordCount} showReadTime />
           <div className={styles.headline}><Heading level={1} size="headline">{article.title}</Heading></div>
-          <div className={styles.byline}>{article.author ? `Words by ${article.author}` : "Unsigned"}</div>
+          <div className={styles.bylineRow}>
+            <div className={styles.byline}>{bylineText(article.author)}</div>
+            {article.publishedAt && age && <ArchiveStamp iso={article.publishedAt} tier={age.tier} years={age.years} />}
+          </div>
         </div>
       </div>
 

@@ -31,6 +31,12 @@ export function archiveAge(iso: string | null, now = new Date()): { tier: Archiv
   return { tier, label: TIER_LABELS[tier], years };
 }
 
+/** "Words by Ann Lee", unless the source already wrote it as a credit ("Interviews by Ann Lee", "Ann Lee in Paris"). */
+export function bylineText(author: string | null): string {
+  if (!author) return "Unsigned";
+  return /\bby\b/i.test(author) ? author : `Words by ${author}`;
+}
+
 export function readMinutes(wordCount: number): number {
   return Math.max(1, Math.round(wordCount / 230));
 }
