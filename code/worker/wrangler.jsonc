@@ -31,7 +31,11 @@
     // the top candidates are read by Jev next to the comment and the most on-subject one is shown. The comment is then sent to
     // api.typesafe.ai. JUDGE_TIMEOUT is seconds per candidate; a failure falls back to the cosine pick. See docs/benchmark.md.
     "JUDGE": "true",
-    "JUDGE_TIMEOUT": "3"
+    "JUDGE_TIMEOUT": "3",
+    // With the judge on, "nothing matched" means the best candidate's average answer is under JUDGE_MIN (gibberish scored 0.05 to 0.31,
+    // short reactions such as "thats boring" 0.35 to 0.90). The cosine cutoff, MATCH_THRESHOLD, cannot tell those apart and
+    // is only used when the judge is off or every judge call failed.
+    "JUDGE_MIN": "0.2"
   },
 
   // Workers AI always runs on Cloudflare, even in local dev.

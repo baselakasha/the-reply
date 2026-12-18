@@ -207,13 +207,14 @@ class Default(WorkerEntrypoint):
         return sum(answers[k]["noul"] for k in JUDGE_QUESTIONS) / len(JUDGE_QUESTIONS)
 
     async def judge_pick(self, comment, matches, seen):
-        """The unseen candidate the judge likes best, or None (judge off, nothing to judge, or every call failed).
+        """(candidate, its judge average) for the unseen candidate the judge likes best, or (None, None).
 
-        Judge errors and slow answers drop that candidate; if none is left the caller falls back to the cosine pick.
+        None means nothing to judge or every call failed (judge errors and slow answers drop that candidate); the caller
+        then falls back to the cosine pick and the cosine cutoff.
         """
         cands = [m for m in matches if int(m["id"]) not in seen and (m.get("metadata") or {}).get("opening")]
-        if len(cands) < 2:
-            return cands[0] if cands else None
+        if not cands:
+            return None, None
         timeout = self.setting("JUDGE_TIMEOUT", "3")
 
         async def score(m):
@@ -225,8 +226,9 @@ class Default(WorkerEntrypoint):
         scores = await asyncio.gather(*[score(m) for m in cands])
         judged = [(s, m["score"], i) for i, (s, m) in enumerate(zip(scores, cands)) if s is not None]
         if not judged:
-            return None
-        return cands[max(judged)[2]]
+            return None, None
+        top = max(judged)
+        return cands[top[2]], top[0]
 
     async def match(self, request):
         try:
@@ -246,19 +248,27 @@ class Default(WorkerEntrypoint):
         opts = {"topK": pool_size, **({"returnMetadata": "all"} if judging else {})}
         res = py(await self.env.VECTORS.query(js(vector), js(opts)))
         matches = res.get("matches") or []
-        # The cutoff only decides match / no match, using the best score. The alternatives are then judged
-        # against the best (Vectorize scores are compressed, so an absolute cutoff would drop them all).
-        if not matches or matches[0]["score"] < self.setting("MATCH_THRESHOLD", "0.40"):
-            self.record("match", "no_match", best=matches[0]["score"] if matches else NO_NUMBER, seen=len(seen))
+        if not matches:
+            self.record("match", "no_match", seen=len(seen))
             return error("no_match", 404)
         best = matches[0]["score"]
         wide = best - self.setting("MATCH_WIDE_MARGIN", "0.15")
         matches = [m for m in matches if m["score"] >= wide]
         picked, how = None, ""
         if judging:
-            picked = await self.judge_pick(comment, matches, seen)
+            # With the judge on, match / no match is decided by the judge's own average, not by the cosine: the cosine of a
+            # short reaction ("thats boring") is no different from that of gibberish, but the judge tells them apart.
+            picked, judge_score = await self.judge_pick(comment, matches, seen)
+            if picked is not None and judge_score < self.setting("JUDGE_MIN", "0.2"):
+                self.record("match", "no_match", "judge_low", best=best, candidates=len(matches), seen=len(seen))
+                return error("no_match", 404)
             how = "judged" if picked else "judge_fallback"
         if picked is None:
+            # The cutoff only decides match / no match, using the best score. The alternatives are then judged
+            # against the best (Vectorize scores are compressed, so an absolute cutoff would drop them all).
+            if best < self.setting("MATCH_THRESHOLD", "0.40"):
+                self.record("match", "no_match", best=best, seen=len(seen))
+                return error("no_match", 404)
             picked = self.choose(matches, seen)
         chosen = picked["id"]
         self.record("match", "matched", how, chosen, best=best, candidates=len(matches), seen=len(seen))

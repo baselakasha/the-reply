@@ -341,6 +341,35 @@ class TestJudge:
         judge = FakeJudge({"A": subject_only, "B": 0.5})  # a topic match that does not read as a reply loses to a steady 0.5
         assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
 
+    def test_the_judge_decides_match_or_no_match_not_the_cosine(self):
+        # A short reaction has a low cosine to everything; the judge still finds a fitting article.
+        matches = [judged(1, 0.30, "A"), judged(2, 0.28, "B")]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": 0.4, "B": 0.8}), comment="thats boring")
+        assert res.status == 200 and res.json()["id"] == 2
+
+    def test_gibberish_with_a_high_cosine_but_a_low_judge_score_is_no_match(self):
+        matches = [judged(1, 0.62, "A"), judged(2, 0.60, "B")]
+        analytics = FakeAnalytics()
+        res = self.match(make_worker(matches, analytics=analytics, **JUDGE_ENV), FakeJudge({"A": 0.05, "B": 0.1}), comment="asdkjh qwe")
+        assert (res.status, res.json()) == (404, {"error": "no_match"})
+        point = [p for p in analytics.points if p["blobs"][0] == "match"][0]
+        assert point["blobs"][1:3] == ["no_match", "judge_low"]
+
+    def test_the_floor_is_the_judge_min_setting(self):
+        matches = [judged(1, 0.5, "A"), judged(2, 0.5, "B")]
+        judge = FakeJudge({"A": 0.3, "B": 0.3})
+        assert self.match(make_worker(matches, JUDGE_MIN="0.5", **JUDGE_ENV), judge).status == 404
+        assert self.match(make_worker(matches, JUDGE_MIN="0.25", **JUDGE_ENV), judge).status == 200
+
+    def test_if_the_judge_fails_the_cosine_cutoff_applies_again(self):
+        matches = [judged(1, 0.30, "A"), judged(2, 0.28, "B")]
+        assert self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({})).status == 404
+        assert self.match(make_worker([judged(1, 0.5, "A")], **JUDGE_ENV), FakeJudge({})).status == 200
+
+    def test_a_single_candidate_is_judged_too(self):
+        res = self.match(make_worker([judged(1, 0.9, "A")], **JUDGE_ENV), FakeJudge({"A": 0.05}))
+        assert res.status == 404
+
     def test_a_tie_goes_to_the_higher_cosine(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
         judge = FakeJudge({"A": 0.5, "B": 0.5})
@@ -372,7 +401,7 @@ class TestJudge:
 
     def test_a_failed_call_drops_that_candidate_only(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
-        judge = FakeJudge({"B": 0.1})  # A raises
+        judge = FakeJudge({"B": 0.6})  # A raises
         assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
 
     def test_if_every_call_fails_it_falls_back_to_the_cosine_pick(self):

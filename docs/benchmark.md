@@ -299,3 +299,12 @@ DeepSeek grades with the reply rubric, so it prefers reply-feel questions by con
 The Worker now asks `main_subject`, `bears_on`, `fitting_reply`, `more_than_topic` and `shows_the_point` (`benchmark.judge_variants.LIVE_QUESTIONS`; a test keeps the Worker's copy identical) and
 shows the candidate with the highest average answer (a tie goes to the higher cosine). Two of the five are about the subject, three about whether the article reads as a reply.
 On the 35 votes and the 960 top-8 pairs it scored 69% and 69.2% (the earlier two-question score: 70% and 64.2%); not re-measured end to end.
+
+### "Nothing matched" is decided by the judge (18 Dec 2026)
+
+Typing "thats boring" returned "Nothing matched": the best Vectorize score was under the 0.40 cutoff. The cosine cannot tell a short reaction from gibberish
+(`benchmark.gate_test`: both about 0.55 to 0.63), and the live site gave an article to "asdkjh qwe zxcv" while refusing "Well, that's typical."
+The judge's best average over the top 8 does separate them: gibberish 0.05 to 0.31 (6 of 10 under 0.20), 15 short reactions 0.35 to 0.90, 120 remarks with 6 under 0.20.
+With the judge on, the Worker now answers no match only when the best average is under `JUDGE_MIN` (0.2): about as many real remarks refused as before (6 of 120 against 7),
+4 of 10 gibberish strings let through (10 of 10 before), every short reaction answered. If every judge call fails, the cosine cutoff applies as before.
+Live, with the five-question judge: 67.3% of first articles rated 3 or above by DeepSeek (cosine only 45.1%), median 1.23 s per request, no server errors in 120 requests.
