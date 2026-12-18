@@ -11,9 +11,12 @@ import argparse
 import json
 from pathlib import Path
 
+from selectolax.lexbor import LexborHTMLParser as HTMLParser
+
 from api import articles as A
 from embed.workers_ai import MODEL, POOL, pick_ids
 from ingest import common
+from ranking import questions
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -41,7 +44,9 @@ def main() -> None:
             )
             vec = json.loads(cur.fetchone()[0])
             year = int(art["publishedAt"][:4]) if art.get("publishedAt") else None
-            meta = {"title": art["title"][:200], "source": art["source"], "year": year}
+            # The opening is what the optional request-time judge reads (ranking.questions.opening, as in the benchmark).
+            body = HTMLParser(art["bodyHtml"]).text(separator=" ", strip=True)
+            meta = {"title": art["title"][:200], "source": art["source"], "year": year, "opening": questions.opening(body)}
             lines.append(json.dumps({"id": str(i), "values": vec, "metadata": meta}))
     (args.out / "vectors.ndjson").write_text("\n".join(lines) + "\n")
     print(f"wrote {len(ids)} articles and vectors to {args.out}")

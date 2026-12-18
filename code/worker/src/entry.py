@@ -12,16 +12,39 @@ Every article response carries rail.nearby: the 3 articles closest in meaning. T
 embedded, then dropped: it is never logged, stored or put in a URL. Everything stored is already "gentle" (light),
 so GENTLE_ONLY only decides whether the UI offers a switch.
 
+Optional judge (JUDGE=true plus the TYPESAFE_API_KEY secret): the candidates are re-ranked by TypeSafe's Jev, which sees the
+comment, so the comment leaves Cloudflare for api.typesafe.ai. Off by default. Without it the comment goes nowhere but Workers AI.
+
 Usage numbers go to a Workers Analytics Engine dataset (binding ANALYTICS): counts, outcomes, scores and article
 ids, never any text the reader wrote. See record() and docs/analytics.md.
 """
+import asyncio
 import json
 import random
 from urllib.parse import urlparse
 
 from js import Object
 from pyodide.ffi import to_js
-from workers import Response, WorkerEntrypoint
+from workers import Response, WorkerEntrypoint, fetch
+
+# Optional judge (setting JUDGE, off by default): TypeSafe's Jev reads the comment beside the opening of each candidate and the
+# Worker shows the one that is most clearly about the same thing. The comment is sent to api.typesafe.ai when it is on.
+# The questions must stay identical to benchmark/atomic.py PICK_QUESTIONS (a test checks it).
+JUDGE_URL = "https://api.typesafe.ai/v1/systemone"
+JUDGE_MODEL = "jev-1.14.0"
+JUDGE_QUESTIONS = {
+    "main_subject": {
+        "type": "noul",
+        "instructions": "Is the main subject of `comment` also the main subject of `article`?",
+        "criteria": {"true": "`article` is mainly about the same person, thing or situation that `comment` talks about.",
+                     "false": "`article` mentions it only in passing, or is mainly about something else."}},
+    "same_area_only": {
+        "type": "noul",
+        "instructions": "Do `comment` and `article` share only a general subject area?",
+        "criteria": {"true": "Both are about the same broad area, such as housing or animals, but `article` does not "
+                             "address the specific thing `comment` says.",
+                     "false": "`article` addresses the specific thing `comment` says."}},
+}
 
 MODEL = "@cf/baai/bge-small-en-v1.5"
 POOLING = "cls"  # must match how the stored vectors were made (embed/workers_ai.py)
@@ -153,6 +176,43 @@ class Default(WorkerEntrypoint):
         weights = [(m["score"] - floor if m["score"] > floor else 0.0) + 0.02 for m in pool]
         return random.choices(pool, weights=weights, k=1)[0]
 
+    def judge_on(self):
+        on = str(getattr(self.env, "JUDGE", "false")).strip().lower() in ("1", "true", "yes", "on")
+        return on and bool(getattr(self.env, "TYPESAFE_API_KEY", None))
+
+    async def judge_one(self, comment, meta):
+        """How clearly one candidate is about the comment's subject, 0 to 1 (the benchmark's pick score)."""
+        state = {"comment": comment, "article": {"title": meta.get("title", ""), "opening": meta.get("opening", "")}}
+        resp = await fetch(JUDGE_URL, method="POST",
+                           headers={"content-type": "application/json", "authorization": f"Bearer {self.env.TYPESAFE_API_KEY}"},
+                           body=json.dumps({"state": state, "model": JUDGE_MODEL, "questions": JUDGE_QUESTIONS}))
+        if int(resp.status) != 200:
+            raise RuntimeError("judge_status")
+        answers = py(await resp.json())["answers"]
+        return answers["main_subject"]["noul"] * (1 - 0.5 * answers["same_area_only"]["noul"])
+
+    async def judge_pick(self, comment, matches, seen):
+        """The unseen candidate the judge likes best, or None (judge off, nothing to judge, or every call failed).
+
+        Judge errors and slow answers drop that candidate; if none is left the caller falls back to the cosine pick.
+        """
+        cands = [m for m in matches if int(m["id"]) not in seen and (m.get("metadata") or {}).get("opening")]
+        if len(cands) < 2:
+            return cands[0] if cands else None
+        timeout = self.setting("JUDGE_TIMEOUT", "3")
+
+        async def score(m):
+            try:
+                return await asyncio.wait_for(self.judge_one(comment, m["metadata"]), timeout)
+            except Exception:
+                return None
+
+        scores = await asyncio.gather(*[score(m) for m in cands])
+        judged = [(s, m["score"], i) for i, (s, m) in enumerate(zip(scores, cands)) if s is not None]
+        if not judged:
+            return None
+        return cands[max(judged)[2]]
+
     async def match(self, request):
         try:
             body = py(await request.json()) or {}
@@ -167,7 +227,9 @@ class Default(WorkerEntrypoint):
             return error("bad_request", 400)
         vector = await self.embed(comment)
         pool_size = int(self.setting("MATCH_POOL", "8"))
-        res = py(await self.env.VECTORS.query(js(vector), js({"topK": pool_size})))
+        judging = self.judge_on()
+        opts = {"topK": pool_size, **({"returnMetadata": "all"} if judging else {})}
+        res = py(await self.env.VECTORS.query(js(vector), js(opts)))
         matches = res.get("matches") or []
         # The cutoff only decides match / no match, using the best score. The alternatives are then judged
         # against the best (Vectorize scores are compressed, so an absolute cutoff would drop them all).
@@ -177,8 +239,14 @@ class Default(WorkerEntrypoint):
         best = matches[0]["score"]
         wide = best - self.setting("MATCH_WIDE_MARGIN", "0.15")
         matches = [m for m in matches if m["score"] >= wide]
-        chosen = self.choose(matches, seen)["id"]
-        self.record("match", "matched", article_id=chosen, best=best, candidates=len(matches), seen=len(seen))
+        picked, how = None, ""
+        if judging:
+            picked = await self.judge_pick(comment, matches, seen)
+            how = "judged" if picked else "judge_fallback"
+        if picked is None:
+            picked = self.choose(matches, seen)
+        chosen = picked["id"]
+        self.record("match", "matched", how, chosen, best=best, candidates=len(matches), seen=len(seen))
         return await self.article_response(chosen, via="match")
 
     async def fetch(self, request):

@@ -32,7 +32,9 @@ def main():
     for w, hits in matches.items():
         top = {c: h[:args.depth] for c, h in hits.items()}
         per[w] = {}
-        for row, path, state in grading.article_jobs(top, args.depth, COMMENTS, RUBRIC):
+        # Only the remarks every variant has an answer for (a live run leaves out those the site answers with "no match").
+        shared = {cat: [t for t in texts if all(t in other for other in matches.values())] for cat, texts in COMMENTS.items()}
+        for row, path, state in grading.article_jobs(top, args.depth, shared, RUBRIC):
             per[w].setdefault(row["comment"], []).append(row)
             unique.setdefault((row["comment"], row["id"]), (row, path, state))
     states = {k: st for k, (_, _, st) in unique.items()}

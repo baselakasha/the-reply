@@ -30,13 +30,18 @@ class FakeWorkerEntrypoint:
     pass
 
 
+def FETCH(*args, **kwargs):
+    raise AssertionError("the Worker must not call out unless a test sets entry.fetch")
+
+
 def load_worker():
     """Import entry.py with the Cloudflare-only modules faked."""
     fakes = {
         "js": types.SimpleNamespace(Object=types.SimpleNamespace(fromEntries=None)),
         "pyodide": types.SimpleNamespace(),
         "pyodide.ffi": types.SimpleNamespace(to_js=lambda value, **kw: value),  # the fakes take plain Python
-        "workers": types.SimpleNamespace(Response=FakeResponse, WorkerEntrypoint=FakeWorkerEntrypoint),
+        "workers": types.SimpleNamespace(Response=FakeResponse, WorkerEntrypoint=FakeWorkerEntrypoint,
+                                         fetch=lambda *a, **kw: FETCH(*a, **kw)),
     }
     with mock.patch.dict(sys.modules, fakes):
         spec = importlib.util.spec_from_file_location("reply_worker_entry", ENTRY)
@@ -289,6 +294,121 @@ class TestMatch:
         worker = make_worker(matches=[vote(1, 0.8)], articles={})
         res = call(worker, "POST", "/api/match", {"comment": "hi"})
         assert (res.status, res.json()) == (404, {"error": "not_found"})
+
+
+# --- the optional judge ----------------------------------------------------------------------------------------
+
+class FakeJudge:
+    """TypeSafe's endpoint: `scores` maps an article title to (main_subject, same_area_only); a missing title fails."""
+
+    def __init__(self, scores, status=200, delay=0.0):
+        self.scores, self.status, self.delay, self.calls = scores, status, delay, []
+
+    async def __call__(self, url, method="GET", headers=None, body=None):
+        payload = json.loads(body)
+        self.calls.append((url, method, headers, payload))
+        await asyncio.sleep(self.delay)
+        title = payload["state"]["article"]["title"]
+        if title not in self.scores:
+            raise RuntimeError("network down")
+        main, same = self.scores[title]
+        answers = {"main_subject": {"type": "noul", "noul": main}, "same_area_only": {"type": "noul", "noul": same}}
+        return types.SimpleNamespace(status=self.status, json=lambda: asyncio.sleep(0, {"answers": answers}))
+
+
+def judged(id, score, title, opening="It begins like this."):
+    return {"id": str(id), "score": score, "metadata": {"title": title, "opening": opening}}
+
+
+JUDGE_ENV = dict(JUDGE="true", TYPESAFE_API_KEY="key")
+
+
+class TestJudge:
+    def match(self, worker, judge, seen=(), comment="my cat is smug"):
+        with mock.patch.object(entry, "fetch", judge):
+            return call(worker, "POST", "/api/match", {"comment": comment, "seen": list(seen)})
+
+    def test_the_candidate_the_judge_likes_best_is_shown_even_if_its_cosine_is_lower(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
+        judge = FakeJudge({"A": (0.2, 0.9), "B": (0.8, 0.1), "C": (0.5, 0.0)})
+        res = self.match(make_worker(matches, **JUDGE_ENV), judge)
+        assert res.json()["id"] == 2
+
+    def test_same_area_only_lowers_the_score(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        judge = FakeJudge({"A": (0.6, 1.0), "B": (0.45, 0.0)})  # 0.6 * 0.5 = 0.30 against 0.45
+        assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
+
+    def test_a_tie_goes_to_the_higher_cosine(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        judge = FakeJudge({"A": (0.5, 0.0), "B": (0.5, 0.0)})
+        assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 1
+
+    def test_the_request_has_the_comment_the_opening_and_the_key_and_asks_the_benchmark_questions(self):
+        matches = [judged(1, 0.80, "A", "Opening A"), judged(2, 0.75, "B")]
+        judge = FakeJudge({"A": (0.5, 0.0), "B": (0.5, 0.0)})
+        worker = make_worker(matches, **JUDGE_ENV)
+        self.match(worker, judge)
+        url, method, headers, payload = judge.calls[0]
+        assert (url, method) == (entry.JUDGE_URL, "POST")
+        assert headers["authorization"] == "Bearer key"
+        assert payload["state"] == {"comment": "my cat is smug", "article": {"title": "A", "opening": "Opening A"}}
+        assert payload["model"] == entry.JUDGE_MODEL
+        assert worker.env.VECTORS.queries[0][1] == {"topK": 8, "returnMetadata": "all"}
+
+    def test_the_questions_match_the_benchmark(self):
+        from benchmark.atomic import PICK_QUESTIONS
+
+        assert entry.JUDGE_QUESTIONS == {k: v.model_dump() for k, v in PICK_QUESTIONS.items()}
+
+    def test_seen_articles_are_not_shown_again(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
+        judge = FakeJudge({"A": (0.9, 0.0), "B": (0.2, 0.0), "C": (0.4, 0.0)})
+        res = self.match(make_worker(matches, **JUDGE_ENV), judge, seen=[1])
+        assert res.json()["id"] == 3 and len(judge.calls) == 2  # the seen one is not even sent
+
+    def test_a_failed_call_drops_that_candidate_only(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        judge = FakeJudge({"B": (0.1, 0.0)})  # A raises
+        assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
+
+    def test_if_every_call_fails_it_falls_back_to_the_cosine_pick(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.70, "B")]
+        res = self.match(make_worker(matches, analytics=FakeAnalytics(), **JUDGE_ENV), FakeJudge({}))
+        assert res.status == 200 and res.json()["id"] == 1
+
+    def test_a_bad_status_counts_as_a_failure(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.70, "B")]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": (0, 0), "B": (1, 0)}, status=500))
+        assert res.json()["id"] == 1
+
+    def test_a_slow_judge_is_cut_off_and_the_cosine_pick_is_used(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.70, "B")]
+        worker = make_worker(matches, JUDGE_TIMEOUT="0.05", **JUDGE_ENV)
+        assert self.match(worker, FakeJudge({"A": (0, 0), "B": (1, 0)}, delay=0.5)).json()["id"] == 1
+
+    def test_off_by_default_no_call_is_made_and_no_metadata_is_requested(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        worker = make_worker(matches)
+        res = call(worker, "POST", "/api/match", {"comment": "hi"})  # FETCH raises if called
+        assert res.status == 200 and worker.env.VECTORS.queries[0][1] == {"topK": 8}
+
+    def test_the_switch_alone_is_not_enough_without_the_key(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        res = call(make_worker(matches, JUDGE="true"), "POST", "/api/match", {"comment": "hi"})
+        assert res.status == 200
+
+    def test_candidates_without_an_opening_are_not_judged(self):
+        matches = [{"id": "1", "score": 0.8, "metadata": {"title": "A"}}, {"id": "2", "score": 0.7}]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({}))
+        assert res.status == 200 and res.json()["id"] == 1
+
+    def test_usage_data_says_how_it_was_picked_and_never_holds_the_comment(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        analytics = FakeAnalytics()
+        self.match(make_worker(matches, analytics=analytics, **JUDGE_ENV), FakeJudge({"A": (0.1, 0), "B": (0.9, 0)}))
+        point = [p for p in analytics.points if p["blobs"][0] == "match"][0]
+        assert point["blobs"][1:3] == ["matched", "judged"] and "smug" not in json.dumps(analytics.points)
 
 
 # --- the other routes ------------------------------------------------------------------------------------------

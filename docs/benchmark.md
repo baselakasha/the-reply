@@ -227,3 +227,21 @@ On the 120 remarks, 72% of top-8 candidates had a track record. First pick passe
 main subject 20.0% against 21.7% / 22.5% / 24.2% / 18.3%; top three DeepSeek 36.9% against 38.1% / 36.9% / 37.5% / 36.7%.
 Gains of about 6 points on the first pick, in the same direction on both test sets, but within what 120 remarks can resolve. Median 1 judged comment per article, so more training comments
 should sharpen it. Not deployed.
+
+## Judge at request time, end to end (18 Dec 2026)
+
+The Worker has an optional judge (setting `JUDGE`, off by default; needs the secret `TYPESAFE_API_KEY`). With it on, the Worker asks Vectorize for the top 8 with metadata
+(the metadata now holds each article's 150-word `opening`, so no R2 reads), sends the comment and each unseen candidate's headline and opening to Jev in parallel
+(`main_subject` and `same_area_only`, the same questions as `benchmark.atomic.PICK_QUESTIONS`), and shows the one with the highest `main_subject * (1 - 0.5 * same_area_only)`
+(a tie goes to the higher cosine). A failed, non-200 or slow call (3 s) drops that candidate; if none is left the cosine pick is used. The comment then leaves Cloudflare for api.typesafe.ai.
+
+Measured through `wrangler dev` (remote Workers AI, Vectorize and R2; judge on), 120 remarks, the 113 the site answers (`benchmark.live_eval`, then `benchmark.headline_eval --depth 1`):
+
+| First article shown | Cosine only (offline) | Cosine only (live Worker) | Judge on (live Worker) |
+|---|---:|---:|---:|
+| DeepSeek rates it 3 or above | 41.6% | 45.1% | **66.4%** |
+| Main-subject question passes (the judge's own measure) | 20.4% | 19.5% | 45.1% |
+
+Time per request, one at a time from a laptop: median 1.02 s without the judge, 1.32 s with it (90th percentile 1.58 s). Cost about $0.0005 a comment.
+The first article changed for 86 of 113 remarks. Not yet live: switching it on means `wrangler secret put TYPESAFE_API_KEY` and `"JUDGE": "true"` in `wrangler.jsonc`.
+Rebuilding the index now needs `wrangler vectorize upsert` (or a fresh insert) of `embed.export_articles` output, which includes the opening.

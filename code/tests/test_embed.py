@@ -119,9 +119,12 @@ class ExportConn:
 
 def run_export(monkeypatch, tmp_path, ids, *extra, chosen=None):
     articles = {
-        1: {"id": 1, "title": "First", "source": "wikinews", "publishedAt": "2009-03-04T00:00:00+00:00", "rail": {"nearby": []}},
-        2: {"id": 2, "title": "T" * 500, "source": "globalvoices", "publishedAt": None, "rail": {"nearby": []}},
-        3: {"id": 3, "title": "Third", "source": "wikinews", "publishedAt": "2015-01-01T00:00:00+00:00", "rail": {}},
+        1: {"id": 1, "title": "First", "source": "wikinews", "publishedAt": "2009-03-04T00:00:00+00:00", "rail": {"nearby": []},
+            "bodyHtml": "<p>It  begins</p><p>here.</p>"},
+        2: {"id": 2, "title": "T" * 500, "source": "globalvoices", "publishedAt": None, "rail": {"nearby": []},
+            "bodyHtml": " ".join(f"w{n}" for n in range(400))},
+        3: {"id": 3, "title": "Third", "source": "wikinews", "publishedAt": "2015-01-01T00:00:00+00:00", "rail": {},
+            "bodyHtml": "<p>Third body.</p>"},
     }
     monkeypatch.setattr(export_articles.common, "load_env", lambda: None)
     monkeypatch.setattr(export_articles.common, "connect", lambda: ExportConn(ids))
@@ -145,9 +148,10 @@ def test_export_writes_vectors_with_metadata(monkeypatch, tmp_path):
     lines = [json.loads(line) for line in (out / "vectors.ndjson").read_text().splitlines()]
     assert [line["id"] for line in lines] == ["1", "2"]  # Vectorize ids are strings
     assert lines[0]["values"] == [0.5, 1]
-    assert lines[0]["metadata"] == {"title": "First", "source": "wikinews", "year": 2009}
+    assert lines[0]["metadata"] == {"title": "First", "source": "wikinews", "year": 2009, "opening": "It begins here."}
     assert lines[1]["metadata"]["year"] is None  # an article with no date
     assert len(lines[1]["metadata"]["title"]) == 200  # Vectorize metadata is size-limited
+    assert len(lines[1]["metadata"]["opening"].split()) == 150  # the opening the optional judge reads, cut to the benchmark's length
 
 
 def test_export_skips_embeddings_that_are_no_longer_chosen(monkeypatch, tmp_path):
