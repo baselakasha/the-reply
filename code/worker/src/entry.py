@@ -207,15 +207,19 @@ class Default(WorkerEntrypoint):
         return sum(answers[k]["noul"] for k in JUDGE_QUESTIONS) / len(JUDGE_QUESTIONS)
 
     async def judge_pick(self, comment, matches, seen):
-        """(candidate, its judge average) for the unseen candidate the judge likes best, or (None, None).
+        """(candidate, its judge average) for the candidate the judge likes best, or (None, None).
 
-        None means nothing to judge or every call failed (judge errors and slow answers drop that candidate); the caller
-        then falls back to the cosine pick and the cosine cutoff.
+        Every candidate is judged, seen ones too. The best unseen candidate at or above JUDGE_MIN wins; if there is none
+        (the reader has used up the good ones, for example by trying the same comment again) the best seen one at or above
+        JUDGE_MIN is repeated, but not the article shown last. If nothing reaches JUDGE_MIN the best one is returned with its
+        low score and the caller says no match. (None, None) means nothing to judge or every call failed (judge errors and slow
+        answers drop that candidate); the caller then falls back to the cosine pick and the cosine cutoff.
         """
-        cands = [m for m in matches if int(m["id"]) not in seen and (m.get("metadata") or {}).get("opening")]
+        cands = [m for m in matches if (m.get("metadata") or {}).get("opening")]
         if not cands:
             return None, None
         timeout = self.setting("JUDGE_TIMEOUT", "3")
+        floor = self.setting("JUDGE_MIN", "0.2")
 
         async def score(m):
             try:
@@ -227,7 +231,15 @@ class Default(WorkerEntrypoint):
         judged = [(s, m["score"], i) for i, (s, m) in enumerate(zip(scores, cands)) if s is not None]
         if not judged:
             return None, None
-        top = max(judged)
+        is_seen = lambda x: int(cands[x[2]]["id"]) in seen
+        fresh = [x for x in judged if not is_seen(x) and x[0] >= floor]
+        if fresh:
+            top = max(fresh)
+        else:
+            last = seen[-1] if seen else None
+            repeats = [x for x in judged if is_seen(x) and x[0] >= floor]
+            repeats = [x for x in repeats if int(cands[x[2]]["id"]) != last] or repeats
+            top = max(repeats) if repeats else max(judged)
         return cands[top[2]], top[0]
 
     async def match(self, request):

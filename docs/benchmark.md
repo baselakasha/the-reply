@@ -308,3 +308,6 @@ The judge's best average over the top 8 does separate them: gibberish 0.05 to 0.
 With the judge on, the Worker now answers no match only when the best average is under `JUDGE_MIN` (0.2): about as many real remarks refused as before (6 of 120 against 7),
 4 of 10 gibberish strings let through (10 of 10 before), every short reaction answered. If every judge call fails, the cosine cutoff applies as before.
 Live, with the five-question judge: 67.3% of first articles rated 3 or above by DeepSeek (cosine only 45.1%), median 1.23 s per request, no server errors in 120 requests.
+
+Repeating a comment: the judge first skipped seen articles, so after six bee articles "This is why we need to protect the bees" got "Nothing matched". It now judges seen candidates too. The best unseen
+candidate at or above `JUDGE_MIN` wins; failing that the best seen one is repeated (not the one shown last); only if nothing reaches the floor is it no match.

@@ -397,7 +397,29 @@ class TestJudge:
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
         judge = FakeJudge({"A": 0.9, "B": 0.2, "C": 0.4})
         res = self.match(make_worker(matches, **JUDGE_ENV), judge, seen=[1])
-        assert res.json()["id"] == 3 and len(judge.calls) == 2  # the seen one is not even sent
+        assert res.json()["id"] == 3 and len(judge.calls) == 3  # the seen one is judged too, but an unseen good one wins
+
+    def test_when_no_unseen_candidate_is_good_enough_the_best_seen_one_is_repeated(self):
+        # The reader has used up the good articles (for example by trying the same comment again): repeat, do not refuse.
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
+        judge = FakeJudge({"A": 0.9, "B": 0.8, "C": 0.05})
+        res = self.match(make_worker(matches, **JUDGE_ENV), judge, seen=[2, 1])  # 1 was shown last
+        assert res.status == 200 and res.json()["id"] == 2  # not the one shown last, and not the unseen one under the floor
+
+    def test_a_single_good_seen_article_is_repeated_even_if_it_was_shown_last(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": 0.9, "B": 0.05}), seen=[1])
+        assert res.status == 200 and res.json()["id"] == 1
+
+    def test_an_unseen_candidate_under_the_floor_is_not_shown_when_a_good_seen_one_exists(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": 0.7, "B": 0.1}), seen=[1, 9])
+        assert res.json()["id"] == 1
+
+    def test_everything_seen_and_nothing_good_is_still_no_match(self):
+        matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": 0.05, "B": 0.1}), seen=[1, 2])
+        assert res.status == 404
 
     def test_a_failed_call_drops_that_candidate_only(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
