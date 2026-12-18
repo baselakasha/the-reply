@@ -190,3 +190,10 @@ Over the whole index on the 120 remarks (top three graded):
 
 The gain shows on the judge it was trained on and nearly vanishes on the independent one (DeepSeek), so it is not shown to help.
 Not deployed.
+
+## Comment-to-comment lookup (18 Dec 2026)
+
+Match a remark to the nearest judged training comment and serve the article the main-subject judge liked best for it
+(`benchmark.comment_lookup`, then `benchmark.headline_eval --matches <path to adapter/lookup_matches.json> --run`). It was worse than today's search:
+DeepSeek passes on the first pick fell from 40.8% to 24.2% (k=1), and the cat comment returned a Sydney commuter story.
+Similar-sounding comments are about different things, so the article the judge liked for one does not carry over. Not deployed.
