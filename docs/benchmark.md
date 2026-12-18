@@ -145,3 +145,9 @@ Margin: replaying the live pool's graded top eight, the share of first picks tha
 `MATCH_MARGIN` 0, 11.2% at 0.01, 10.3% at 0.02, 9.1% at 0.05 and 7.6% at 0.08. `MATCH_MARGIN` is now 0, so the best
 match is always shown first. Repeat comments still vary, because seen stories are skipped.
 
+## Atomic judge questions (18 Dec 2026)
+
+`python -m benchmark.atomic` compares atomic yes/no judge questions with the reader votes. "Is the main subject of the comment
+also the main subject of the article?" ranked picked articles above rejected ones 74% of the time (the old reply score: 63%) and,
+used to pick among the first eight, lifted DeepSeek's pass rate for the first article from 37.5% to 64.2%. It needs the comment at
+request time, so it is not used in production.
