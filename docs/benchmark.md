@@ -197,3 +197,15 @@ Match a remark to the nearest judged training comment and serve the article the 
 (`benchmark.comment_lookup`, then `benchmark.headline_eval --matches <path to adapter/lookup_matches.json> --run`). It was worse than today's search:
 DeepSeek passes on the first pick fell from 40.8% to 24.2% (k=1), and the cat comment returned a Sydney commuter story.
 Similar-sounding comments are about different things, so the article the judge liked for one does not carry over. Not deployed.
+
+## After the cosine step: hubness and cheap features (18 Dec 2026)
+
+Worker path read end to end (`worker/src/entry.py`): embed the comment, Vectorize top 8, drop anything more than 0.15 below the best, `choose()` (best first, then unseen).
+The only information at that step is the score and the article's metadata.
+
+- **Hub penalty** (`benchmark.hub_rank`): rank by cosine minus a weight times each article's mean similarity to its 10 closest reader-like comments.
+  First picks were already varied (110 distinct of 120), so there is little to fix. Weight 0.5 gave DeepSeek passes 44.2% against 40.8%, but 0.25, 0.75 and 1.0
+  gave 41.7%, 40.0% and 38.3%: noise.
+- **Cheap features** (`benchmark.feature_signal`, 1,500 comments, 12 candidates each): within a comment, cosine correlates +0.25 with the main-subject label, word overlap with the
+  headline +0.15.  A least-squares blend of cosine, overlap, source and length gives a held-out first-pick label of 0.272 against 0.269 for cosine only
+  (best possible 0.46). Nothing cheap beats cosine. Not deployed.
