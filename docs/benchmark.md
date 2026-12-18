@@ -209,3 +209,11 @@ The only information at that step is the score and the article's metadata.
 - **Cheap features** (`benchmark.feature_signal`, 1,500 comments, 12 candidates each): within a comment, cosine correlates +0.25 with the main-subject label, word overlap with the
   headline +0.15.  A least-squares blend of cosine, overlap, source and length gives a held-out first-pick label of 0.272 against 0.269 for cosine only
   (best possible 0.46). Nothing cheap beats cosine. Not deployed.
+
+## Speech-act facets (18 Dec 2026)
+
+Tag what a text is doing, not what it is about: personal, opinion, news_event, funny, everyday (`benchmark.facets --run`, Jev Nouls, 3,070 articles and
+1,546 comments, about $0.11). A ridge classifier on the comment embedding predicts the comment's facets (held-out correlation with Jev 0.64 to 0.84), so nothing is called at request time.
+`benchmark.facet_test` fits cosine plus article facets plus article x comment facet interactions against the main-subject label, then reranks the top 8.
+Held-out training comments: first-pick label 0.242 against 0.232 for cosine only (best possible 0.447). On the 120 remarks the first pick changed for 49 and passed
+main subject 21.7% against 20.0%, DeepSeek 41.7% against 40.8% (top three 37.2% against 36.9%). That is within noise. Not deployed.
