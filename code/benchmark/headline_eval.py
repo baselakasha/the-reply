@@ -8,6 +8,7 @@ it is already cached. The first pick is what readers see; the average over the f
 import argparse
 import json
 import os
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from statistics import mean
 
@@ -24,8 +25,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--depth", type=int, default=3)
+    ap.add_argument("--matches", default="headline_matches.json", help="file under data/benchmark/pool/ or a path")
     args = ap.parse_args()
-    matches = json.loads((OUT / "headline_matches.json").read_text())
+    matches = json.loads((OUT / args.matches if "/" not in args.matches else Path(args.matches)).read_text())
     unique, per = {}, {}
     for w, hits in matches.items():
         top = {c: h[:args.depth] for c, h in hits.items()}
@@ -59,17 +61,17 @@ def main():
     for w, groups in per.items():
         first = [score[c, g[0]["id"]] for c, g in groups.items()]
         allp = [score[c, r["id"]] for c, g in groups.items() for r in g]
-        print(f"{float(w):15.2f} {mean(x['subject'] for x in first):14.2f} {mean(x['subject'] >= .5 for x in first):18.1%} "
+        print(f"{w:>15} {mean(x['subject'] for x in first):14.2f} {mean(x['subject'] >= .5 for x in first):18.1%} "
               f"{mean(x['deepseek'] >= 3 for x in first):18.1%} {mean(x['subject'] for x in allp):14.2f} "
               f"{mean(x['deepseek'] >= 3 for x in allp):20.1%}")
     print("\nCat comment, first pick by weight:")
     cat = "My cat has a better social life than me"
     for w, groups in per.items():
-        print(f"  {float(w):.2f}  {groups[cat][0]['title'][:70]}")
+        print(f"  {w:>12}  {groups[cat][0]['title'][:70]}")
     print("\nHow many first picks changed from weight 0:")
-    base = {c: g[0]["id"] for c, g in per["0.0"].items()}
+    base = {c: g[0]["id"] for c, g in per[next(iter(per))].items()}
     for w, groups in per.items():
-        print(f"  {float(w):.2f}  {sum(g[0]['id'] != base[c] for c, g in groups.items())} of {len(groups)}")
+        print(f"  {w:>12}  {sum(g[0]['id'] != base[c] for c, g in groups.items())} of {len(groups)}")
 
 
 if __name__ == "__main__":

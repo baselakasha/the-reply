@@ -170,3 +170,23 @@ top three graded with the main-subject question and DeepSeek:
 
 More weight on the headline did not help: the main-subject pass rate fell as it rose, and a light 0.15 weight is within the noise.
 The embedding keeps today's content-only vector.
+
+## Embedding adapter trained on judge labels (18 Dec 2026)
+
+An article vector `a` becomes `normalize((I + W) a)`, computed once offline, so Vectorize and the Worker stay unchanged. Steps, from `code/`:
+`benchmark.adapter_data` (torch environment: 1,500 remark-like generated reader comments, 12 candidates each from the live index, leaving out the
+article each was written for), `benchmark.adapter_judge --run` (main-subject questions, 17,112 pairs, about $0.47),
+`benchmark.adapter_train` (torch environment: W from pairwise ranking, weight decay to stay near the original vectors, a fifth of the comments held
+out), then `benchmark.headline_eval --matches <path to adapter/matches.json> --run` on the 120 remarks.
+
+Held-out training comments, reranking the same 12 candidates: first-pick main-subject score 0.23 to 0.34 (best possible 0.45).
+Over the whole index on the 120 remarks (top three graded):
+
+| | Main subject passes (first pick) | DeepSeek passes (first pick) | DeepSeek passes (top three) |
+|---|---:|---:|---:|
+| Today's vectors | 20.0% | 40.8% | 36.9% |
+| Adapter, decay 0.01 | 26.7% | 43.3% | 35.6% |
+| Adapter, decay 0.1 | 23.3% | 41.7% | 37.2% |
+
+The gain shows on the judge it was trained on and nearly vanishes on the independent one (DeepSeek), so it is not shown to help.
+Not deployed.
