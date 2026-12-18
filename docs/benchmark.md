@@ -261,3 +261,21 @@ Rebuilding the index now needs `wrangler vectorize upsert` (or a fresh insert) o
 Past 8 the independent judge barely moves (+2.5 points, three remarks), while the judge's own measure keeps rising, which is partly the judge agreeing with itself.
 Vectorize returns at most 20 with metadata. Judging 20 costs 2.5 times as much per comment, and `MATCH_WIDE_MARGIN` (0.15) would have to be widened too.
 
+### Can the judge be improved? (18 Dec 2026)
+
+`benchmark.judge_variants --run` (2,010 requests, about $0.08). Other questions and other article text, scored on your 24 blind votes (35 items) and on the top 8 of the 120 remarks
+(960 pairs, picking the best of 8 and asking DeepSeek, which did not choose, whether it is 3 or above). Article text of 150 words (live):
+
+| Score | Votes: picked above rejected | Pairs won | Pick passes DeepSeek | AUC vs DeepSeek |
+|---|---:|---:|---:|---:|
+| Current (main_subject, minus same-area) | 72% | 9/11 | 62.5% | 87% |
+| main_subject alone | 73% | 9/11 | 60.0% | 86% |
+| reads_as_reply | 65% | 8/11 | 64.2% | 91% |
+| same_situation | 61% | 8/11 | 66.7% | 90% |
+| in_headline | 73% | 7/11 | 61.7% | 86% |
+| main + bears_on mean | 72% | 7/11 | 69.2% | 91% |
+| mean of main, reply, situation | 68% | 8/11 | 69.2% | 91% |
+| mean of all five | 69% | 8/11 | 69.2% | 92% |
+
+Averaging two or more questions picks about 7 points more articles that DeepSeek likes, and ties the current score on the votes (72%, where one vote is about 3 points).
+400 words of article instead of 150 was no better. The votes are 35 items and DeepSeek agreed with them only 53% of the time, so neither number is firm.
