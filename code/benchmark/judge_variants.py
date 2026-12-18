@@ -33,6 +33,20 @@ NEW = {
         criteria={"true": "The headline of `article` is about the same person, thing or situation as `comment`.",
                   "false": "The headline of `article` is about something else."}),
 }
+NEW.update({
+    "fitting_reply": Noul(
+        instructions="Would the writer of `comment` feel that `article` is a fitting reply to what they said?",
+        criteria={"true": "The events in `article` illustrate, support, challenge or play on the point, feeling or joke in `comment`.",
+                  "false": "`article` only shares a subject, a word or a general mood with `comment`, or needs an explanation to connect to it."}),
+    "more_than_topic": Noul(
+        instructions="Is `article` connected to `comment` by more than a shared topic?",
+        criteria={"true": "Specific events or claims in `article` respond to the point the writer of `comment` makes.",
+                  "false": "`article` and `comment` are only about the same subject."}),
+    "shows_the_point": Noul(
+        instructions="Do the events in `article` show the thing `comment` is pointing at?",
+        criteria={"true": "`article` gives an example, a cause or a counterexample of what `comment` says or feels.",
+                  "false": "`article` does not show what `comment` is pointing at."}),
+})
 QUESTIONS = {**atomic.PICK_QUESTIONS, "bears_on": atomic.QUESTIONS["bears_on"], **NEW}
 SCORES = {
     "current (main_subject, same-area)": lambda a: atomic.pick_score(a),
@@ -44,9 +58,14 @@ SCORES = {
     "main + situation mean": lambda a: (a["main_subject"] + a["same_situation"]) / 2,
     "main + bears_on mean": lambda a: (a["main_subject"] + a["bears_on"]) / 2,
     "mean of main, reply, situation": lambda a: (a["main_subject"] + a["reads_as_reply"] + a["same_situation"]) / 3,
+    "fitting_reply": lambda a: a["fitting_reply"],
+    "more_than_topic": lambda a: a["more_than_topic"],
+    "shows_the_point": lambda a: a["shows_the_point"],
+    "mean of the three reply-feel questions": lambda a: (a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"]) / 3,
+    "reply-feel three + reads_as_reply": lambda a: (a["fitting_reply"] + a["more_than_topic"] + a["shows_the_point"] + a["reads_as_reply"]) / 4,
     "mean of all five": lambda a: (a["main_subject"] + a["reads_as_reply"] + a["same_situation"] + a["bears_on"] + a["in_headline"]) / 5,
 }
-WORDS = {"150 words (live)": 150, "400 words": 400}
+WORDS = {"150 words (live)": 150}
 
 
 def article_text(aid):

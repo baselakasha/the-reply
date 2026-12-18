@@ -279,3 +279,17 @@ Vectorize returns at most 20 with metadata. Judging 20 costs 2.5 times as much p
 
 Averaging two or more questions picks about 7 points more articles that DeepSeek likes, and ties the current score on the votes (72%, where one vote is about 3 points).
 400 words of article instead of 150 was no better. The votes are 35 items and DeepSeek agreed with them only 53% of the time, so neither number is firm.
+
+Reply-feel questions (second run; Jev answers vary by a couple of points between runs). Written from the benchmark rubric ("slide the article across the table as your entire reply; a topic match alone is insufficient"):
+`fitting_reply` (would the writer feel it is a fitting reply), `more_than_topic` (connected by more than a shared topic), `shows_the_point` (the events show what the comment points at).
+
+| Score | Votes: picked above rejected | Pick passes DeepSeek | AUC vs DeepSeek |
+|---|---:|---:|---:|
+| Current (main_subject, minus same-area) | 70% | 64.2% | 87% |
+| fitting_reply | 63% | 66.7% | 91% |
+| more_than_topic | 63% | 66.7% | 89% |
+| mean of the three reply-feel questions | 62% | 66.7% | 92% |
+| mean of all five questions | 69% | 70.0% | 92% |
+
+DeepSeek grades with the reply rubric, so it prefers reply-feel questions by construction. Your votes preferred the main-subject question (all candidates were already close in topic).
+35 votes cannot separate 70% from 63%.
