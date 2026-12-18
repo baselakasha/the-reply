@@ -299,7 +299,7 @@ class TestMatch:
 # --- the optional judge ----------------------------------------------------------------------------------------
 
 class FakeJudge:
-    """TypeSafe's endpoint: `scores` maps an article title to (main_subject, same_area_only); a missing title fails."""
+    """TypeSafe's endpoint: `scores` maps an article title to one number (all five answers) or a dict of answers; a missing title fails."""
 
     def __init__(self, scores, status=200, delay=0.0):
         self.scores, self.status, self.delay, self.calls = scores, status, delay, []
@@ -311,8 +311,9 @@ class FakeJudge:
         title = payload["state"]["article"]["title"]
         if title not in self.scores:
             raise RuntimeError("network down")
-        main, same = self.scores[title]
-        answers = {"main_subject": {"type": "noul", "noul": main}, "same_area_only": {"type": "noul", "noul": same}}
+        given = self.scores[title]
+        values = given if isinstance(given, dict) else {k: given for k in entry.JUDGE_QUESTIONS}
+        answers = {k: {"type": "noul", "noul": v} for k, v in values.items()}
         return types.SimpleNamespace(status=self.status, json=lambda: asyncio.sleep(0, {"answers": answers}))
 
 
@@ -330,23 +331,24 @@ class TestJudge:
 
     def test_the_candidate_the_judge_likes_best_is_shown_even_if_its_cosine_is_lower(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
-        judge = FakeJudge({"A": (0.2, 0.9), "B": (0.8, 0.1), "C": (0.5, 0.0)})
+        judge = FakeJudge({"A": 0.2, "B": 0.8, "C": 0.5})
         res = self.match(make_worker(matches, **JUDGE_ENV), judge)
         assert res.json()["id"] == 2
 
-    def test_same_area_only_lowers_the_score(self):
+    def test_the_five_answers_are_averaged(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
-        judge = FakeJudge({"A": (0.6, 1.0), "B": (0.45, 0.0)})  # 0.6 * 0.5 = 0.30 against 0.45
+        subject_only = {"main_subject": 1, "bears_on": 1, "fitting_reply": 0, "more_than_topic": 0, "shows_the_point": 0}  # mean 0.4
+        judge = FakeJudge({"A": subject_only, "B": 0.5})  # a topic match that does not read as a reply loses to a steady 0.5
         assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
 
     def test_a_tie_goes_to_the_higher_cosine(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
-        judge = FakeJudge({"A": (0.5, 0.0), "B": (0.5, 0.0)})
+        judge = FakeJudge({"A": 0.5, "B": 0.5})
         assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 1
 
     def test_the_request_has_the_comment_the_opening_and_the_key_and_asks_the_benchmark_questions(self):
         matches = [judged(1, 0.80, "A", "Opening A"), judged(2, 0.75, "B")]
-        judge = FakeJudge({"A": (0.5, 0.0), "B": (0.5, 0.0)})
+        judge = FakeJudge({"A": 0.5, "B": 0.5})
         worker = make_worker(matches, **JUDGE_ENV)
         self.match(worker, judge)
         url, method, headers, payload = judge.calls[0]
@@ -357,19 +359,20 @@ class TestJudge:
         assert worker.env.VECTORS.queries[0][1] == {"topK": 8, "returnMetadata": "all"}
 
     def test_the_questions_match_the_benchmark(self):
-        from benchmark.atomic import PICK_QUESTIONS
+        from benchmark.judge_variants import LIVE_QUESTIONS
 
-        assert entry.JUDGE_QUESTIONS == {k: v.model_dump() for k, v in PICK_QUESTIONS.items()}
+        assert entry.JUDGE_QUESTIONS == {k: v.model_dump() for k, v in LIVE_QUESTIONS.items()}
+        assert len(entry.JUDGE_QUESTIONS) == 5
 
     def test_seen_articles_are_not_shown_again(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B"), judged(3, 0.70, "C")]
-        judge = FakeJudge({"A": (0.9, 0.0), "B": (0.2, 0.0), "C": (0.4, 0.0)})
+        judge = FakeJudge({"A": 0.9, "B": 0.2, "C": 0.4})
         res = self.match(make_worker(matches, **JUDGE_ENV), judge, seen=[1])
         assert res.json()["id"] == 3 and len(judge.calls) == 2  # the seen one is not even sent
 
     def test_a_failed_call_drops_that_candidate_only(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
-        judge = FakeJudge({"B": (0.1, 0.0)})  # A raises
+        judge = FakeJudge({"B": 0.1})  # A raises
         assert self.match(make_worker(matches, **JUDGE_ENV), judge).json()["id"] == 2
 
     def test_if_every_call_fails_it_falls_back_to_the_cosine_pick(self):
@@ -379,13 +382,13 @@ class TestJudge:
 
     def test_a_bad_status_counts_as_a_failure(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.70, "B")]
-        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": (0, 0), "B": (1, 0)}, status=500))
+        res = self.match(make_worker(matches, **JUDGE_ENV), FakeJudge({"A": 0, "B": 1}, status=500))
         assert res.json()["id"] == 1
 
     def test_a_slow_judge_is_cut_off_and_the_cosine_pick_is_used(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.70, "B")]
         worker = make_worker(matches, JUDGE_TIMEOUT="0.05", **JUDGE_ENV)
-        assert self.match(worker, FakeJudge({"A": (0, 0), "B": (1, 0)}, delay=0.5)).json()["id"] == 1
+        assert self.match(worker, FakeJudge({"A": 0, "B": 1}, delay=0.5)).json()["id"] == 1
 
     def test_off_by_default_no_call_is_made_and_no_metadata_is_requested(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
@@ -406,7 +409,7 @@ class TestJudge:
     def test_usage_data_says_how_it_was_picked_and_never_holds_the_comment(self):
         matches = [judged(1, 0.80, "A"), judged(2, 0.75, "B")]
         analytics = FakeAnalytics()
-        self.match(make_worker(matches, analytics=analytics, **JUDGE_ENV), FakeJudge({"A": (0.1, 0), "B": (0.9, 0)}))
+        self.match(make_worker(matches, analytics=analytics, **JUDGE_ENV), FakeJudge({"A": 0.1, "B": 0.9}))
         point = [p for p in analytics.points if p["blobs"][0] == "match"][0]
         assert point["blobs"][1:3] == ["matched", "judged"] and "smug" not in json.dumps(analytics.points)
 

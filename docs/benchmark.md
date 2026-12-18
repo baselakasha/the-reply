@@ -293,3 +293,9 @@ Reply-feel questions (second run; Jev answers vary by a couple of points between
 
 DeepSeek grades with the reply rubric, so it prefers reply-feel questions by construction. Your votes preferred the main-subject question (all candidates were already close in topic).
 35 votes cannot separate 70% from 63%.
+
+### Live judge changed to five questions (18 Dec 2026)
+
+The Worker now asks `main_subject`, `bears_on`, `fitting_reply`, `more_than_topic` and `shows_the_point` (`benchmark.judge_variants.LIVE_QUESTIONS`; a test keeps the Worker's copy identical) and
+shows the candidate with the highest average answer (a tie goes to the higher cosine). Two of the five are about the subject, three about whether the article reads as a reply.
+On the 35 votes and the 960 top-8 pairs it scored 69% and 69.2% (the earlier two-question score: 70% and 64.2%); not re-measured end to end.

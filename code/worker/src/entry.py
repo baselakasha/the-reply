@@ -28,8 +28,9 @@ from pyodide.ffi import to_js
 from workers import Response, WorkerEntrypoint, fetch
 
 # Optional judge (setting JUDGE, off by default): TypeSafe's Jev reads the comment beside the opening of each candidate and the
-# Worker shows the one that is most clearly about the same thing. The comment is sent to api.typesafe.ai when it is on.
-# The questions must stay identical to benchmark/atomic.py PICK_QUESTIONS (a test checks it).
+# Worker shows the one whose average answer is highest: two questions about the subject and three about whether the article
+# reads as a reply to the comment. The comment is sent to api.typesafe.ai when it is on.
+# The questions must stay identical to benchmark/judge_variants.py LIVE_QUESTIONS (a test checks it).
 JUDGE_URL = "https://api.typesafe.ai/v1/systemone"
 JUDGE_MODEL = "jev-1.14.0"
 JUDGE_QUESTIONS = {
@@ -38,12 +39,26 @@ JUDGE_QUESTIONS = {
         "instructions": "Is the main subject of `comment` also the main subject of `article`?",
         "criteria": {"true": "`article` is mainly about the same person, thing or situation that `comment` talks about.",
                      "false": "`article` mentions it only in passing, or is mainly about something else."}},
-    "same_area_only": {
+    "bears_on": {
         "type": "noul",
-        "instructions": "Do `comment` and `article` share only a general subject area?",
-        "criteria": {"true": "Both are about the same broad area, such as housing or animals, but `article` does not "
-                             "address the specific thing `comment` says.",
-                     "false": "`article` addresses the specific thing `comment` says."}},
+        "instructions": "Do the events in `article` bear directly on what `comment` says?",
+        "criteria": {"true": "`article` gives an example of, a reason for, or a counterexample to the claim, feeling or situation in `comment`.",
+                     "false": "The events in `article` are unrelated to what `comment` says, even where the subject is similar."}},
+    "fitting_reply": {
+        "type": "noul",
+        "instructions": "Would the writer of `comment` feel that `article` is a fitting reply to what they said?",
+        "criteria": {"true": "The events in `article` illustrate, support, challenge or play on the point, feeling or joke in `comment`.",
+                     "false": "`article` only shares a subject, a word or a general mood with `comment`, or needs an explanation to connect to it."}},
+    "more_than_topic": {
+        "type": "noul",
+        "instructions": "Is `article` connected to `comment` by more than a shared topic?",
+        "criteria": {"true": "Specific events or claims in `article` respond to the point the writer of `comment` makes.",
+                     "false": "`article` and `comment` are only about the same subject."}},
+    "shows_the_point": {
+        "type": "noul",
+        "instructions": "Do the events in `article` show the thing `comment` is pointing at?",
+        "criteria": {"true": "`article` gives an example, a cause or a counterexample of what `comment` says or feels.",
+                     "false": "`article` does not show what `comment` is pointing at."}},
 }
 
 MODEL = "@cf/baai/bge-small-en-v1.5"
@@ -181,7 +196,7 @@ class Default(WorkerEntrypoint):
         return on and bool(getattr(self.env, "TYPESAFE_API_KEY", None))
 
     async def judge_one(self, comment, meta):
-        """How clearly one candidate is about the comment's subject, 0 to 1 (the benchmark's pick score)."""
+        """How well one candidate answers the comment, 0 to 1: the average of the five questions' answers."""
         state = {"comment": comment, "article": {"title": meta.get("title", ""), "opening": meta.get("opening", "")}}
         resp = await fetch(JUDGE_URL, method="POST",
                            headers={"content-type": "application/json", "authorization": f"Bearer {self.env.TYPESAFE_API_KEY}"},
@@ -189,7 +204,7 @@ class Default(WorkerEntrypoint):
         if int(resp.status) != 200:
             raise RuntimeError("judge_status")
         answers = py(await resp.json())["answers"]
-        return answers["main_subject"]["noul"] * (1 - 0.5 * answers["same_area_only"]["noul"])
+        return sum(answers[k]["noul"] for k in JUDGE_QUESTIONS) / len(JUDGE_QUESTIONS)
 
     async def judge_pick(self, comment, matches, seen):
         """The unseen candidate the judge likes best, or None (judge off, nothing to judge, or every call failed).
