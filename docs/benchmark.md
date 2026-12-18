@@ -151,3 +151,22 @@ match is always shown first. Repeat comments still vary, because seen stories ar
 also the main subject of the article?" ranked picked articles above rejected ones 74% of the time (the old reply score: 63%) and,
 used to pick among the first eight, lifted DeepSeek's pass rate for the first article from 37.5% to 64.2%. It needs the comment at
 request time, so it is not used in production.
+
+## Headline and content blend (18 Dec 2026)
+
+Each article's stored vector would be `normalize(w * headline + (1 - w) * content)`, so production keeps one vector per article.
+Run from `code/`: `uv run python -m benchmark.pool_export`, the torch command with `python -m benchmark.headline_embed`, the numpy
+command with `python -m benchmark.headline_rank`, then `uv run python -m benchmark.headline_eval --run`. The live index, 120 remarks,
+top three graded with the main-subject question and DeepSeek:
+
+| Headline weight | Main subject passes (first pick) | DeepSeek passes (first pick) | DeepSeek passes (top three) |
+|---:|---:|---:|---:|
+| 0 (today) | 20.0% | 40.8% | 36.9% |
+| 0.15 | 18.3% | 43.3% | 37.5% |
+| 0.30 | 15.0% | 40.8% | 35.8% |
+| 0.50 | 12.5% | 40.8% | 33.1% |
+| 0.80 | 13.3% | 39.2% | 30.6% |
+| 1.0 (headline only) | 12.5% | 39.2% | 30.3% |
+
+More weight on the headline did not help: the main-subject pass rate fell as it rose, and a light 0.15 weight is within the noise.
+The embedding keeps today's content-only vector.

@@ -40,6 +40,8 @@ def article_jobs(matches, count, comments, rubric):
                 path = EXPORT / "articles" / f"{int(aid)}.json"
                 if not path.exists():  # candidates that are not in the live index (benchmark.pool_export)
                     path = OUT / "pool/articles" / path.name
+                    if not path.exists():
+                        raise FileNotFoundError(f"article {aid} is in neither the live export nor data/benchmark/pool")
                 art = json.loads(path.read_text())
                 body = HTMLParser(art["bodyHtml"]).text(separator=" ", strip=True)
                 state = dict(comment=text, article=dict(title=art["title"], opening=questions.opening(body)))
