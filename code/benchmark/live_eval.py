@@ -25,7 +25,7 @@ def main():
     picks, times = {}, []
     for text in (c for group in COMMENTS.values() for c in group):
         req = urllib.request.Request(args.base.rstrip("/") + "/api/match", data=json.dumps({"comment": text, "seen": []}).encode(),
-                                     headers={"content-type": "application/json"})
+                                     headers={"content-type": "application/json", "user-agent": "reply-benchmark/1.0"})
         t = time.perf_counter()
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
