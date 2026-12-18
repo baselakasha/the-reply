@@ -1,30 +1,147 @@
-# Reply quality baseline
+# Reply quality benchmark
 
-On 17 December 2026 we tested 20 synthetic comments against the live Cloudflare
-Vectorize index and the local export. See the [run instructions](../README.md#reply-benchmark).
+Run from `code/` after setting up the local data and caching Python 3.12 and NumPy.
 
-| Metric | Local cosine | Production Vectorize |
+```bash
+uv run --offline --no-project --python 3.12 --with numpy python -m benchmark
+```
+
+The command retrains the reranker and compares four policies on the same
+saved candidates. It runs offline and replaces the report in
+`data/benchmark/learned/`. First pick measures how often both judges give
+the chosen article at least 3/5. For random policies this is an expected
+rate. Top-eight coverage counts remarks with at least one such article in
+the first eight. Neither metric measures live reader satisfaction.
+
+The local data is outside Git. To replay an existing run, restore these
+files under `data/` from the same run.
+
+- `reader_comments/comments.jsonl`
+- `benchmark/summaries/original.npz` and `benchmark/replies/reader_comments.npz`
+- `benchmark/remarks/{matches.json,results.json,queries.npz}`
+
+## Comments-only benchmark
+
+The current set in `code/benchmark/remarks.json` contains 15 synthetic remarks
+in each of eight categories. Use opinions, complaints, observations, hot takes,
+frustrations, sarcasm, beliefs and reactions. Exclude questions, search phrases,
+topic requests and instructions to the newspaper. A short reaction can be a
+valid input even when too little context is available for a good reply.
+
+To refresh the article index, start with the [local database and export](rebuild-data.md).
+Run `uv run python -m benchmark.remarks --prepare-articles` from `code/` after
+each export. This writes the headline and first 1,800 characters of each
+article to `data/benchmark/remarks/articles.json`. If this file is absent,
+the embedding command reuses the existing `summaries/original.npz` matrix.
+
+Cache BGE Small once if it is missing. This step downloads model files.
+
+```bash
+export HF_HOME="$PWD/../data/benchmark/hf"
+uv run --no-project --python 3.12 --with 'transformers<5' --with torch --with numpy python -c 'from huggingface_hub import snapshot_download; snapshot_download("BAAI/bge-small-en-v1.5", allow_patterns=["*.json","vocab.txt","model.safetensors"])'
+```
+
+Run `uv run python -m ranking.reader_comments` to export the generated
+phrases from cache. Adding `--run` there generates missing phrases at a cost.
+Then rebuild the rankings, check grading coverage and optionally audit the phrases.
+
+```bash
+export HF_HOME="$PWD/../data/benchmark/hf"
+uv run --no-project --python 3.12 --with 'transformers<5' --with torch --with numpy python -m benchmark.embed_replies
+uv run python -m benchmark.remarks
+uv run --no-project --python 3.12 --with numpy python -m benchmark.phrase_audit
+```
+
+The last two commands work offline. Add `--run` to `benchmark.remarks` to allow both Jev and DeepSeek to
+score missing pairs, which costs money. A new rubric means new cache keys.
+Both see the original remark and article headline plus the first 150 words.
+Neither sees a search score, generated phrase, category or other judge's grade.
+DeepSeek returns a grade and explanation, while Jev returns an expected grade
+and confidence. The scale is shared but their score distributions can differ.
+
+Look in `data/benchmark/remarks/` for rankings, individual scores, metrics,
+the searchable report and generated phrase audit. Only the 120 test remarks
+were replaced. The three generated-comment indexes still use the original
+five phrases per article, including a deliberately generated question.
+The audit counts question marks and checks which phrase supplied each best
+similarity. It also reranks the same articles offline without question-mark
+phrases to count changes to the first article and the top eight. When all top-eight pairs have grades, the audit
+compares coverage using those saved grades. Punctuation alone cannot identify all requests.
+
+Both the input set and scoring criteria changed. Compare indexes within this
+run. Differences against the historical results cannot isolate a model change.
+
+## Learned reranker
+
+After grading, rerun the offline comparison above. Open `data/benchmark/learned/report.html` for the
+held-out examples. The same folder contains per-comment predictions in
+`results.json`, aggregate and category results in `metrics.json` and the final
+all-data coefficients in `model.json`. Only held-out predictions count toward metrics.
+
+Each fold holds out three remarks from each category. The training pool includes
+the union of all four indexes. Within each remark, the preferred article has a
+higher mean grade plus one point per passing judge and one extra for consensus.
+Skip gaps of 0.25 or less. Weight by the gap, doubling the weight when both
+judges prefer the winner. Sample up to 1,024 comparisons per remark with a fixed
+seed and give each informative remark equal total weight. Fit regularised
+logistic regression on scaled feature differences. Inference needs the blended
+similarity, mean similarity to the archive, headline, opening and generated
+phrases. Serving those features for 50 candidates would require a separate
+Worker integration and storage review.
+
+All methods use the same local blended ranking. Apply the first-visit cutoff
+of 0.40 and wide margin of 0.15. The original weighted policy uses its usual
+top eight and 0.05 margin. The alternative random policy applies softmax to
+the top three learned scores. Repeat selection skips seen articles, avoiding
+the last one when the pool is exhausted and alternatives exist.
+
+On 120 remarks the reranker and highest similarity each delivered 19 replies
+accepted by both judges. Eight wins offset eight losses. The reranker improved
+top-eight coverage from 44 to 50 but missed the 25% first-pick target.
+The 95% paired bootstrap interval for the first-pick difference was −6.7 to
++6.7 percentage points. The judges provide proxy labels for conversational
+quality. The benchmark does not measure actual reader preferences.
+
+## Blind reader review
+
+From `code/`, run `.venv/bin/python -m benchmark.reader_review --serve` after
+building the learned benchmark. Open http://127.0.0.1:8741 and choose A, B
+or neither. Skipping leaves a comparison pending. Saved decisions resume from
+the first unanswered remark. Use Back to revise a pick. The server writes
+`data/benchmark/reader-review/votes-<version>.json`. The version identifies
+the exact articles, ordering and grades. The standalone index.html uses
+separate browser storage, so export a copy when using that version.
+
+Three remarks per category include one disagreement between judges, one
+between pickers and one archive example or alternative from the judged pool.
+The eight judge disagreements pit the highest Jev-only pass against a strong
+DeepSeek-only pass. The eight picker comparisons use held-out predictions.
+Five additional examples compare the first result with a high-scoring
+alternative. Three handpicked examples revisit the cat, museum and four-day
+week. Article sides are shuffled. Results appear after all choices.
+Treat these as editorial preferences on a deliberately selected set. Some
+handpicked articles were outside the graded pool. Readers can also see more
+of the article than the judges did.
+
+## Pool and margin experiments (18 Dec 2026)
+
+Run from `code/`: `uv run python -m ranking.score_reply --run` (Jev, three new questions for the 18,062 light
+articles, $0.50), `uv run python -m benchmark.pool_export`, the torch command with `python -m benchmark.pool_embed`,
+then `uv run python -m benchmark.pool_eval --run`. They compare three pools on the same 120 remarks, grading each
+pool's top eight with both judges.
+
+| Pool | First pick passes both judges | Any of the first eight passes both |
 |---|---:|---:|
-| Mean score of closest article | 1.52 | 1.74 |
-| Expected score of weighted pick, qualifying comments only | 1.45 | 1.37 |
-| Mean best score among ten | 2.64 | 2.56 |
-| Good reply at rank one | 1/20 | 1/20 |
-| Good reply among first eight | 8/20 | 6/20 |
-| Good reply among ten | 8/20 | 6/20 |
-| Below the match threshold | 0/20 | 5/20 |
+| Live index (12,450, ranked by fame) | 14.2% | 32.5% |
+| 12,500 best by reply-worthiness (`ranking.questions.reply_rank`) | 11.7% | 32.5% |
+| All 18,062 light articles | 10.8% | 31.7% |
 
-Jev 1.14.0 scored each comment against the article headline and first 150 words
-on a 0–5 scale. A score of 3 or higher counts as a good reply. The coverage
-counts include candidates before filtering. The weighted pick simulates a first
-visit with no previously seen stories. It averages over 15 qualifying comments
-for Vectorize and all 20 locally.
+Re-picking the index did not help, so the live index is unchanged. The pool problem is the content (2005 to 2010
+wire news and Global Voices), not which of these articles are indexed. The judges also do not track the reader
+votes (`benchmark.strict`: a stricter prompt separated the 11 picked articles from the 24 rejected ones 59% of the
+time, Jev 63%, DeepSeek 53%), so treat all of these numbers as rough.
 
-The production run queried eight hits and appended two distinct candidates
-from a ten-hit query for comparison. Only the first eight could be selected.
-The Worker rejects a best similarity below 0.40 and favours candidates within
-0.05 of the best on a first visit.
+Margin: replaying the live pool's graded top eight, the share of first picks that pass both judges was 14.2% at
+`MATCH_MARGIN` 0, 11.2% at 0.01, 10.3% at 0.02, 9.1% at 0.05 and 7.6% at 0.08. `MATCH_MARGIN` is now 0, so the best
+match is always shown first. Repeat comments still vary, because seen stories are skipped.
 
-Fourteen comments had no good reply among ten production candidates. Try broader
-retrieval first, then compare coverage and selection on the same comments.
-Each comment moves coverage by five percentage points. The judge estimates
-reply quality from excerpts, and the pilot does not measure reader satisfaction.

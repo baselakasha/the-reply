@@ -65,10 +65,12 @@ All source code is in `code/`. Docs are in `docs/`.
 
 ## Reply benchmark
 
-From `code/`, run `uv run python -m benchmark.evaluate` to preview missing work or rebuild the report from cache. Add `--run` to allow potentially billable calls to Workers AI and TypeSafe Jev. The pilot embeds 20 synthetic comments and judges the ten nearest articles per comment using the local files in `data/export/`. No live reader comments are used.
+From `code/`, compare four ranking policies on 120 synthetic remarks using the
+saved local grades and vectors. The command runs offline and prints the share
+of first picks accepted by both judges.
 
-Open `data/benchmark/report.html` for the results. The JSON results and individual caches live beside it. Rerun after an interruption to reuse completed work. The weighted pick simulates the Worker's default first visit using local cosine scores. Keep the benchmark weights in sync with the Worker when changing its selection logic.
+```bash
+uv run --offline --no-project --python 3.12 --with numpy python -m benchmark
+```
 
-For a live index comparison, run `uv run python -m benchmark.evaluate --vectorize --run` from `code/`. This queries Cloudflare's production index on each run, reuses cached embeddings and judgments, and writes a separate report under `data/benchmark/vectorize/`. The first eight hits come from the Worker's eight-result query. Two additional distinct hits from a ten-result query are for diagnosis only. Article excerpts come from the local export.
-
-See the [pilot baseline and methodology](docs/benchmark.md).
+See [setup, results and blind reader review](docs/benchmark.md).

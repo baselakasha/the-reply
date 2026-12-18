@@ -1,0 +1,201 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Reply · Reader's edition</title>
+<style>
+/*fonts*/
+*{box-sizing:border-box}
+:root{--paper:#f5f0e5;--ink:#201d18;--muted:#695f52;--red:#a32c1a;--line:#c9bda9}
+body{margin:0 auto;background:var(--paper);color:var(--ink);max-width:1100px;padding:18px 4% 32px;font:19px/1.4 newsreader,Georgia,serif}
+button,a{color:inherit;text-underline-offset:4px;cursor:pointer}button{font:inherit;background:none;border:none;padding:8px}
+button:disabled{opacity:.38;cursor:default}button:hover:enabled,a:hover{color:var(--red)}
+:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+header,footer,nav,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{border-bottom:4px double;padding:0 0 10px}
+header b{font:400 46px/1 unifrakturmaguntia,Georgia}
+small,.tag,kbd,nav,footer,.read,dialog button{font:12px/1.4 ui-monospace,monospace;letter-spacing:.04em}
+.tag{text-transform:uppercase;letter-spacing:.12em;font-weight:bold;color:var(--red)}
+nav{padding:14px 0;gap:18px}
+progress{flex:1;height:5px;border:0;background:#ded5c5;accent-color:var(--red)}
+progress::-webkit-progress-bar{background:#ded5c5}progress::-webkit-progress-value{background:var(--red)}
+#status{color:var(--muted)}
+.intro{text-align:center;margin:12px auto 22px;max-width:830px}
+h1,h2,h3{font-family:fraunces,Georgia,serif;text-wrap:balance}
+h1{font-size:clamp(27px,3.3vw,40px);line-height:1.16;letter-spacing:-.03em;margin:10px 0 14px}
+h2{font-size:clamp(21px,2.2vw,27px);line-height:1.13;margin:16px 0 10px;letter-spacing:-.025em}
+p{margin:8px 0}.hint{color:var(--muted);font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+article{display:flex;flex-direction:column;border:1px solid var(--line);border-top:3px solid var(--ink);padding:18px 24px 22px;background:#fcf8ef}
+article.chosen{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+article p{font-size:18px;line-height:1.42;overflow-wrap:anywhere}
+.bar small{color:var(--muted);text-align:right}
+.read{align-self:flex-start;text-decoration:underline;padding:5px 0;margin:0 0 20px}
+.choose,#neither,.primary{font:bold 17px/1.3 fraunces,Georgia,serif;padding:13px 18px;min-height:48px}
+.choose,.primary{background:var(--ink);color:var(--paper);margin-top:auto}
+.choose:hover:enabled,.primary:hover:enabled,.chosen .choose,#neither.chosen{background:var(--red);color:white}
+kbd{border:1px solid;border-radius:3px;padding:1px 5px;margin-right:8px}
+.actions{text-align:center;padding:14px 0}
+#neither{border:1px solid var(--line);min-width:240px}
+footer{border-top:1px solid var(--ink);padding-top:10px;flex-wrap:wrap}
+footer button{text-decoration:underline}
+dialog{width:min(700px,96%);max-height:88dvh;background:var(--paper);color:var(--ink);border:1px solid;padding:0 5% 30px;line-height:1.6;overflow-wrap:anywhere}
+dialog::backdrop{background:#201d18aa}
+dialog .bar{position:sticky;top:0;background:var(--paper);border-bottom:1px solid;padding:8px 0}
+dialog p{margin:16px 0}
+details{border-top:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600}
+#results .grid{margin:20px 0}
+#error{color:var(--red);text-align:center}
+[hidden]{display:none!important}
+@media(max-width:690px){body{padding:14px 4%}header b{font-size:36px}header .tag{font-size:10px}nav{gap:8px;font-size:11px}
+.grid{grid-template-columns:1fr;gap:14px}article{padding:14px 16px}article p{font-size:17px}
+.intro{margin-top:0}kbd{display:none}dialog{padding:0 18px 20px}footer{font-size:11px}h2{margin:10px 0 6px}}
+</style></head>
+<body>
+<header><b>The Reply</b><span class="tag">Reader’s edition</span></header>
+<nav><span id="position"></span><progress aria-label="Completed comparisons"></progress><span id="status" role="status"></span></nav>
+<div id="error" role="alert"></div>
+<main id="comparison">
+<div class="intro"><span class="tag">A reader writes</span>
+<h1 tabindex="-1"></h1>
+<p class="hint">Which article would you send back? Look for one that gets the point, the feeling or the joke.</p></div>
+<div class="grid" id="cards"></div>
+<div class="actions"><button id="neither"><kbd>N</kbd>Neither works</button></div>
+</main>
+<main id="results" hidden></main>
+<footer><button id="back">← Back</button><button id="export">Export choices ↓</button><button id="next">Skip for now →</button></footer>
+<dialog aria-label="Article text"><div class="bar"><span class="tag">Archive text</span><button id="close">Close ✕</button></div><div id="story"></div></dialog>
+<script>
+const cases=__CASES__, version="__VERSION__", key='reply-review-'+version;
+const $=q=>document.querySelector(q), dialog=$('dialog'), count=cases.length;
+const online=location.protocol==='http:' && location.hostname==='127.0.0.1';
+let answers=Array(count).fill(null), i=0, busy=true, historyStack=[], ready=false;
+const label=a=>a==='neither'?'Neither':a?'Reply '+a:'Skipped';
+const idx=a=>a==='A'?0:1;
+const meta=a=>(a.source==='globalvoices'?'Global Voices':'Wikinews')+' · '+a.date.slice(0,4);
+function el(parent,tag,text,cls){
+ const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;
+}
+function read(a){
+ const root=$('#story');root.replaceChildren();
+ el(root,'h2',a.title);el(root,'small',[meta(a),a.author,a.license].filter(Boolean).join(' · '));
+ for(const p of a.paragraphs)el(root,'p',p);
+ if(a.note)el(root,'small',a.note);
+ const link=el(root,'a','Read original ↗');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';
+ dialog.showModal();dialog.scrollTop=0;
+}
+$('#close').onclick=()=>dialog.close();
+function render(){
+ const completed=answers.filter(Boolean).length, end=i===count;
+ $('progress').max=count;$('progress').value=completed;
+ $('#position').textContent=completed+' of '+count+' reviewed';
+ $('#comparison').hidden=end;$('#results').hidden=!end;
+ $('#back').disabled=!historyStack.length;$('#next').hidden=end;
+ $('#export').disabled=!completed;
+ if(end){summary();return}
+ const c=cases[i];$('h1').textContent='“'+c.comment+'”';
+ const cards=$('#cards');cards.replaceChildren();
+ c.articles.forEach((a,j)=>{
+  const letter='AB'[j],card=el(cards,'article','',answers[i]===letter?'chosen':'');
+  const bar=el(card,'div','','bar');el(bar,'span','Reply '+letter,'tag');el(bar,'small',meta(a));
+  el(card,'h2',a.title);
+  const words=a.paragraphs.join(' ').split(/\s+/);
+  el(card,'p',words.slice(0,44).join(' ')+(words.length>44?'…':''));
+  el(card,'button','Read article ↗','read').onclick=()=>read(a);
+  const vote=el(card,'button','Send '+letter,'choose');
+  vote.prepend(Object.assign(document.createElement('kbd'),{textContent:letter}));
+  vote.setAttribute('aria-pressed',answers[i]===letter);
+  vote.onclick=()=>choose(letter);
+ });
+ $('#neither').classList.toggle('chosen',answers[i]==='neither');
+ $('#neither').setAttribute('aria-pressed',answers[i]==='neither');
+ $('#next').textContent=completed===count?'See results →':answers[i]?'Continue →':'Skip for now →';
+}
+function move(to,remember=true){
+ if(remember)historyStack.push(i);i=to;render();window.scrollTo(0,0);
+}
+function advance(){
+ if(answers.every(Boolean)){move(count);return}
+ for(let offset=1;offset<count;offset++){
+  const dest=(i+offset)%count;
+  if(!answers[dest]){move(dest);return}
+ }
+ $('#error').textContent='This is the last unanswered remark. Choose A, B or neither to see your results.';
+}
+async function choose(choice){
+ if(busy||!ready||i===count||dialog.open)return;
+ busy=true;$('#error').textContent='';
+ const next=answers.slice();next[i]=choice;
+ try{
+  if(online){
+   const resp=await fetch('/votes',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({version,answers:next,previous:answers})});
+   if(!resp.ok)throw Error(resp.status===409?'Another tab changed the review. Reload this page.':'Save failed. Check the local server and retry.');
+   $('#status').textContent='Saved locally';
+  }else{
+   try{localStorage.setItem(key,JSON.stringify(next));$('#status').textContent='Saved in browser'}
+   catch{$('#status').textContent='Unsaved · export before closing'}
+  }
+  answers=next;advance();
+ }catch(e){$('#error').textContent=e.message+' Your choice was not saved.'}
+ finally{busy=false}
+}
+$('#neither').onclick=()=>choose('neither');
+$('#back').onclick=()=>{if(!busy&&historyStack.length){$('#error').textContent='';move(historyStack.pop(),false)}};
+$('#next').onclick=()=>{if(!busy)advance()};
+document.addEventListener('keydown',e=>{
+ if(e.repeat||e.metaKey||e.ctrlKey||e.altKey||dialog.open||busy||i===count)return;
+ const choice={a:'A',b:'B',n:'neither'}[e.key.toLowerCase()];
+ if(choice){e.preventDefault();choose(choice)}
+});
+function reviews(){
+ return cases.map((c,k)=>({comment:c.comment,category:c.category,kind:c.kind,choice:answers[k],
+  articles:c.articles.map(a=>a.id),selected:['A','B'].includes(answers[k])?c.articles[idx(answers[k])].id:null}));
+}
+$('#export').onclick=()=>{
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({version,answers,reviews:reviews()},null,2)],{type:'application/json'}));
+ link.download='reply-review-'+version+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+function summary(){
+ const root=$('#results'),v=reviews();root.replaceChildren();
+ el(root,'h1','Your editorial choices');
+ const neither=answers.filter(a=>a==='neither').length;
+ el(root,'p','You chose a reply for '+(count-neither)+(count-neither===1?' remark':' remarks')+' and passed on both articles for '+neither+'.');
+ const grid=el(root,'div','','grid');
+ for(const [kind,title,left,right] of [['judges','When judges disagreed','Jev','DeepSeek'],['pickers','When pickers differed','Highest similarity','Reranker'],['archive','Archive examples','Highest similarity','Handpicked'],['alternative','Other candidates','Highest similarity','Highest graded alternative']]){
+  const subset=v.filter(r=>r.kind===kind), pass=subset.filter(r=>!r.selected).length;
+  const wins=cases.filter((c,k)=>c.kind===kind&&v[k].selected&&(kind==='judges'?
+    c.articles[idx(answers[k])].grades.jev>=3:v[k].selected===c.picks.first)).length;
+  const box=el(grid,'article','');el(box,'span',subset.length+' comparisons','tag');el(box,'h2',title);
+  el(box,'p',left+' · '+wins);el(box,'p',right+' · '+(subset.length-wins-pass));el(box,'p','Neither · '+pass);
+ }
+ el(root,'p','These are deliberately selected comparisons. They show your preferences on this set and cannot estimate live success rates. The judges saw the headline and opening only.','hint');
+ el(root,'h2','Review each decision');
+ cases.forEach((c,k)=>{
+  const d=el(root,'details','');el(d,'summary',c.comment+' — '+label(answers[k]));
+  c.articles.forEach((a,j)=>{
+   const picked=a.id===v[k].selected;el(d,'h3',(picked?'✓ ':'')+'AB'[j]+' · '+a.title);
+   const sources=[a.id===c.picks.first?'Highest similarity':'',a.id===c.picks.learned?'Reranker':''].filter(Boolean);
+   el(d,'small',[...sources,a.grades?'Jev '+a.grades.jev+' · DeepSeek '+a.grades.deepseek:'Ungraded'].join(' · '));
+   el(d,'button','Read article ↗','read').onclick=()=>read(a);
+  });
+  el(d,'button','Change choice','read').onclick=()=>move(k);
+ });
+}
+async function start(){
+ try{
+  if(online){
+   const resp=await fetch('/votes');if(!resp.ok)throw Error();
+   const state=await resp.json();if(state.version!==version)throw Error();
+   answers=state.answers;$('#status').textContent='Local autosave';
+  }else{
+   try{answers=JSON.parse(localStorage.getItem(key))||answers;$('#status').textContent='Browser autosave'}
+   catch{$('#status').textContent='Export before closing'}
+  }
+  if(answers.length!==count||!answers.every(a=>[null,'A','B','neither'].includes(a)))throw Error();
+  ready=true;busy=false;
+  const pending=answers.indexOf(null);move(pending<0?count:pending,false);
+ }catch{$('#error').textContent='Could not load saved choices. Reload the local review.';$('#comparison').hidden=true;$('footer').hidden=true}
+}
+start();
+</script></body></html>

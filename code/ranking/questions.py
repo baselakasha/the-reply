@@ -30,6 +30,20 @@ EXTRA_NOULS = {
     "grim": "Is `article` a grim story about death, violence or abuse?",
 }
 
+# Asked for the light articles to decide which ones are worth indexing. A reader writes a comment about their
+# own life or opinions, so an article only works as a reply if a person can relate to it or take a side.
+REPLY_NOULS = {
+    "everyday": "Is `article` about something ordinary people deal with in daily life, such as housing, work, "
+                "money, transport, food, schools, pets, neighbours or technology at home?",
+    "relatable": "Could an ordinary reader agree or disagree with a point made in `article`, or recognise their own "
+                 "life in it?",
+    "one_off": "Is `article` only a report of a single one-off event, such as an accident, a ceremony, a match "
+               "result, a court ruling or an official announcement?",
+}
+
+# Weights for the reply-worthiness rank (code decides; the raw answers are stored). Tunable without new API calls.
+REPLY_WEIGHTS = {"everyday": 0.35, "relatable": 0.35, "human": 0.15, "quirk": 0.15, "one_off": -0.30}
+
 # Each level is a situation that reads sensibly on its own.
 ENGAGING = {
     "instructions": "How engaging would `article` be to a general reader?",
@@ -56,15 +70,34 @@ def build_extra_questions() -> dict:
     return {name: Noul(instructions=text) for name, text in EXTRA_NOULS.items()}
 
 
+def build_reply_questions() -> dict:
+    return {name: Noul(instructions=text) for name, text in REPLY_NOULS.items()}
+
+
+def reply_rank(answers: dict) -> float:
+    """How well an article can stand as a reply to an ordinary comment (roughly -0.3 to 1). Needs REPLY_NOULS answers."""
+    parts = {
+        "everyday": answers["everyday"],
+        "relatable": answers["relatable"],
+        "human": answers["human_interest"],
+        "quirk": max(answers["funny"], answers["surprising"]),
+        "one_off": answers["one_off"],
+    }
+    return sum(REPLY_WEIGHTS[k] * v for k, v in parts.items())
+
+
 def opening(text: str, words: int = OPENING_WORDS) -> str:
     return " ".join(re.sub(r"\s+", " ", text).split()[:words])
+
+
+PUBLICATIONS = {"wikinews": "Wikinews", "globalvoices": "Global Voices"}
 
 
 def build_state(article: dict) -> dict:
     """What a person would look at: where it's from, the headline, its topics, and the opening."""
     return {
         "article": {
-            "publication": "Wikinews" if article["source"] == "wikinews" else "Global Voices",
+            "publication": PUBLICATIONS.get(article["source"], article["source"]),
             "title": article["title"],
             "topics": article["categories"][:8],
             "opening": opening(article["body_text"]),

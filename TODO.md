@@ -14,6 +14,4 @@
 
 - [ ] Build the well-known fallback list (`meta/wellknown.json` in R2). The "nothing matched" page shows a random story until then.
 
-- [ ] Fix ranking, for example a fame floor and weighting by rank.
-
-- [ ] Make the local FastAPI `/api/match` do real matching instead of a random pick.
+- [ ] Fix ranking, for example a fame floor and weighting by rank. Tried 18 Dec: re-picking the index by reply-worthiness did not help (see `docs/benchmark.md`). The remaining lever is new content that reads like everyday life, which needs approved samples first.

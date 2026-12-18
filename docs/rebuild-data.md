@@ -108,3 +108,39 @@ curl -s -X POST https://<your-worker>.workers.dev/api/match \
 ```
 
 You should get a bee story back.
+
+## Optional DeepSeek summaries for search experiments
+
+After exporting articles, run `uv run python -m ranking.summarize` from
+`code/` for an offline coverage check. To generate only the missing summaries,
+set `OPENROUTER_API_KEY` in the root `.env` and add `--run`. This sends each
+missing public title and article text to DeepSeek via OpenRouter and incurs
+token charges. The default is 32 concurrent requests. Use `--workers 8` for
+a smaller run queue. A file lock prevents overlapping runs on this machine.
+
+Each successful summary is saved immediately in `data/summaries/cache/`.
+The cache key includes the article URL, title and extracted text, with a
+separate namespace for each prompt and model version. The ten pilot results
+are imported when the input and prompt version match. Interrupted runs can
+be resumed with the same command. Only completed responses can be reused.
+
+A complete run produces `data/summaries/deepseek.jsonl`, one record per
+exported article with its ID, source, title, original URL, summary, model,
+input hash, prompt version and usage. Treat generated text as unverified
+search metadata. The public site still serves the original article.
+The script also creates and verifies a gzip backup in `data/backups/`.
+Both the cache and backup are local and ignored by Git. PostgreSQL dumps
+do not include them.
+
+To move the summaries to a new machine, copy the gzip backup along with the
+exported articles. Restore matching entries offline, keeping the original
+backup filename so its checksum can be verified.
+
+```bash
+uv run python -m ranking.summarize --restore ../data/backups/deepseek-<digest>.jsonl.gz
+```
+
+An existing `deepseek.jsonl` also restores missing cache entries automatically.
+
+Run `uv run python -m ranking.summary_view` after export to create a searchable
+local copy at `data/summaries/index.html`. All filtering happens in the browser.
