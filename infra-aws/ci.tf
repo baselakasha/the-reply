@@ -90,3 +90,34 @@ resource "aws_iam_role_policy_attachment" "infra_admin" {
   role       = aws_iam_role.infra.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
+
+# The daily import (import.yml): read and grow the articles bucket, and embed with Titan. Nothing else.
+resource "aws_iam_role" "import" {
+  name                 = "the-reply-import"
+  assume_role_policy   = data.aws_iam_policy_document.ci_trust.json
+  max_session_duration = 3600
+}
+
+data "aws_iam_policy_document" "import" {
+  statement {
+    sid       = "ReadIndex"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.articles.arn}/vectors/*"]
+  }
+  statement {
+    sid       = "AddArticles"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.articles.arn}/vectors/*", "${aws_s3_bucket.articles.arn}/articles/*"]
+  }
+  statement {
+    sid       = "Embed"
+    actions   = ["bedrock:InvokeModel"]
+    resources = ["arn:aws:bedrock:${var.region}::foundation-model/amazon.titan-embed-text-v2:0"]
+  }
+}
+
+resource "aws_iam_role_policy" "import" {
+  name   = "the-reply-import"
+  role   = aws_iam_role.import.id
+  policy = data.aws_iam_policy_document.import.json
+}

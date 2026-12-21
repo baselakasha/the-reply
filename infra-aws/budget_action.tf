@@ -42,7 +42,7 @@ resource "aws_iam_role" "budget_action" {
 data "aws_iam_policy_document" "budget_action" {
   statement {
     actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-    resources = [aws_iam_role.api.arn]
+    resources = [aws_iam_role.api.arn, aws_iam_role.import.arn]
     condition {
       test     = "ArnEquals"
       variable = "iam:PolicyARN"
@@ -72,7 +72,7 @@ resource "aws_budgets_budget_action" "cut_off_bedrock" {
   definition {
     iam_action_definition {
       policy_arn = aws_iam_policy.deny_bedrock.arn
-      roles      = [aws_iam_role.api.name]
+      roles      = [aws_iam_role.api.name, aws_iam_role.import.name]
     }
   }
 

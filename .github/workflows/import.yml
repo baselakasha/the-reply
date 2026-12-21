@@ -1,0 +1,58 @@
+name: Import new articles
+
+# Every day, and by hand from the Actions tab: add articles the live site does not have yet (code/pipeline/daily.py),
+# then start the deploy so the new vectors ship. Signs in to AWS with OIDC (infra-aws/ci.tf, role the-reply-import).
+on:
+  schedule:
+    - cron: "17 6 * * *" # 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two runs at once would overwrite each other's vectors.
+concurrency:
+  group: import
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write # sign in to AWS with OIDC
+      contents: read
+      actions: write # start the deploy workflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          cache-dependency-glob: code/uv.lock
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_IMPORT_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Import
+        id: import
+        working-directory: code
+        env:
+          TYPE_SAFE_KEY: ${{ secrets.TYPE_SAFE_KEY }}
+        run: |
+          test -n "$TYPE_SAFE_KEY" || { echo "::error::Set the repository secret TYPE_SAFE_KEY"; exit 1; }
+          export ARTICLES_BUCKET="the-reply-articles-$(aws sts get-caller-identity --query Account --output text)"
+          uv run --frozen python -m pipeline.daily
+
+      # Also after a partial failure (one source down), as long as something was added.
+      - name: Deploy the new vectors
+        if: always() && steps.import.outputs.added != '' && steps.import.outputs.added != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"

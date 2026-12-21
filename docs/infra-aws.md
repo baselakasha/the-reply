@@ -66,6 +66,7 @@ aws ssm put-parameter --name /the-reply/typesafe-api-key --type SecureString --o
 | Workflow | When | Does | AWS role |
 |---|---|---|---|
 | `deploy.yml` | every push to `main`, or by hand | tests, builds, ships the Lambda code and the site, smoke tests, tags `v1.<commit count>` | `the-reply-ci` (ship code only) |
+| `import.yml` | daily at 06:17 UTC, or by hand | adds new Conversation and Global Voices articles to S3, drops grim ones, then starts `deploy.yml` | `the-reply-import` (articles bucket and Titan only) |
 | `infra.yml` | by hand, owner only, from `main` | validate, plan, then apply if ticked | `the-reply-infra` (administrator) |
 
 Neither stores an AWS key. CI owns the Lambda's code and OpenTofu its settings: after a change to the handler or the vectors, push to `main`; `tofu apply` will not ship code.
@@ -81,6 +82,9 @@ gh variable set AWS_INFRA_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw infra
 gh variable set CLOUDFRONT_DISTRIBUTION_ID --body "$(infra-aws/tofu.sh output -raw cloudfront_distribution_id)"
 gh variable set SMOKE_URL --body "$(infra-aws/tofu.sh output -raw site_url)"
 gh secret set BUDGET_ALERT_EMAIL        # paste the address when asked
+gh variable set AWS_IMPORT_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw import_role_arn)"
+gh secret set TYPE_SAFE_KEY             # for the daily import's grim filter
+# vectors/imported.json ({url: article id}) must also be in the articles bucket before the first import run
 ```
 
 ## Things to know
