@@ -54,7 +54,7 @@ variable "site_domain" {
 variable "github_oidc_subject" {
   description = "Start of the OIDC subject of the repository whose Actions may sign in. GitHub includes numeric ids for newer repositories: gh api repos/OWNER/REPO/actions/oidc/customization/sub (sub_claim_prefix)."
   type        = string
-  default     = "repo:baselakasha@26308929/the-reply@1497003971"
+  default     = "repo:baselakasha@26308929/the-reply@1506332818"
 }
 
 variable "region" {

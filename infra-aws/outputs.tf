@@ -20,16 +20,16 @@ output "cloudfront_distribution_id" {
 }
 
 output "ci_role_arn" {
-  description = "GitHub repository variable AWS_DEPLOY_ROLE_ARN (deploy.yml)."
+  description = "GitHub repository secret AWS_DEPLOY_ROLE_ARN (deploy.yml)."
   value       = aws_iam_role.ci.arn
 }
 
 output "import_role_arn" {
-  description = "GitHub repository variable AWS_IMPORT_ROLE_ARN (import.yml)."
+  description = "GitHub repository secret AWS_IMPORT_ROLE_ARN (import.yml)."
   value       = aws_iam_role.import.arn
 }
 
 output "infra_role_arn" {
-  description = "GitHub repository variable AWS_INFRA_ROLE_ARN (infra.yml)."
+  description = "GitHub repository secret AWS_INFRA_ROLE_ARN (infra.yml)."
   value       = aws_iam_role.infra.arn
 }

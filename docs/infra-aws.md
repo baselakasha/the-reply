@@ -77,12 +77,13 @@ One-off setup, after the first apply from a laptop:
 aws s3 cp data/export/vectors.npy s3://<articles_bucket>/vectors/vectors.npy     # repeat after every re-embed
 aws s3 cp data/export/ids.json    s3://<articles_bucket>/vectors/ids.json
 aws s3 cp data/export/meta.json   s3://<articles_bucket>/vectors/meta.json
-gh variable set AWS_DEPLOY_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw ci_role_arn)"
-gh variable set AWS_INFRA_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw infra_role_arn)"
+# The role ARNs hold the account id, so they are secrets: that keeps it out of the public run logs.
+gh secret set AWS_DEPLOY_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw ci_role_arn)"
+gh secret set AWS_INFRA_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw infra_role_arn)"
 gh variable set CLOUDFRONT_DISTRIBUTION_ID --body "$(infra-aws/tofu.sh output -raw cloudfront_distribution_id)"
 gh variable set SMOKE_URL --body "$(infra-aws/tofu.sh output -raw site_url)"
 gh secret set BUDGET_ALERT_EMAIL        # paste the address when asked
-gh variable set AWS_IMPORT_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw import_role_arn)"
+gh secret set AWS_IMPORT_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw import_role_arn)"
 gh secret set TYPE_SAFE_KEY             # for the daily import's grim filter
 # vectors/imported.json ({url: article id}) must also be in the articles bucket before the first import run
 ```
