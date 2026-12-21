@@ -30,7 +30,7 @@ Both are resumable. Skip this step by restoring a backup instead: `scripts/db.sh
 
 ## 3. Put it on AWS
 
-Follow "Building from nothing" in [infra-aws.md](infra-aws.md): embed the best 12,500 light articles with Titan on Bedrock (about $0.10, about 20 minutes), export them to `data/export/`, build the Lambda zip, apply OpenTofu, and upload the articles and the web build.
+Follow "Building from nothing" in [infra-aws.md](infra-aws.md): embed the best 12,500 light articles with Titan on Bedrock (about $0.10, about 20 minutes), export them to `data/export/`, build the Lambda zip, apply OpenTofu, and upload the articles and the web build. The live site serves 6,960 articles from Wikinews and Global Voices (21 Dec 2026).
 
 ## Check it worked
 
