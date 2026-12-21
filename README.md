@@ -12,6 +12,9 @@ Real articles, kept with their photos, credits and licences, each linking back t
 |---|---|
 | [Wikinews](https://en.wikinews.org) (English, 2004 to 2026) | CC BY 2.5 (public domain before 25 Sep 2005) |
 | [Global Voices](https://globalvoices.org) (English) | CC BY 3.0 (some partner reposts have other terms, flagged on the article) |
+| [The Conversation](https://theconversation.com) | CC BY-ND 4.0: text unaltered, with their page view counter. Only photos whose own credit is CC BY, CC BY-SA, CC0 or public domain are shown |
+
+The Conversation comes from its Atom feeds: `python3 scripts/fetch_conversation.py`, then `uv run python -m ingest.conversation`, `ranking.score_extra --source theconversation` and `embed.bedrock --source theconversation` in `code/`.
 
 The article database is **not** in this repository. The ingest scripts rebuild it. A Gentle edition (on by default) hides articles about death, violence or abuse.
 

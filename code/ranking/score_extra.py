@@ -87,6 +87,7 @@ def main() -> None:
     ap.add_argument("--min-rank", type=float, default=0.4)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--source", help="score every article of this source, whatever its rank")
     args = ap.parse_args()
     if args.check:
         return check()
@@ -96,8 +97,13 @@ def main() -> None:
         with conn.cursor() as cur:
             cur.execute("SELECT article_id FROM article_scores WHERE model = %s AND question = %s", (q.MODEL, first))
             have = {r[0] for r in cur.fetchall()}
-        ids = [r["id"] for r in R.load() if r["scores"]["rank"] >= args.min_rank and r["id"] not in have]
-        print(f"{len(ids)} articles with rank >= {args.min_rank} still need {list(q.EXTRA_NOULS)}", flush=True)
+        if args.source:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id FROM news_articles WHERE source = %s ORDER BY id", (args.source,))
+                ids = [i for (i,) in cur.fetchall() if i not in have]
+        else:
+            ids = [r["id"] for r in R.load() if r["scores"]["rank"] >= args.min_rank and r["id"] not in have]
+        print(f"{len(ids)} articles still need {list(q.EXTRA_NOULS)}", flush=True)
 
         done = failed = tokens = 0
         errors: dict[str, int] = {}

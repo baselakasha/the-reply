@@ -4,8 +4,10 @@
 
 Their republishing rules (https://theconversation.com/uk/republishing-guidelines) shape what is kept:
 the text is not edited, every author is credited with their institution, the article links back to the original, and
-their page view counter (a 1x1 image in the text) stays in. Their photos are licensed separately, so figures, images
-and embeds are dropped. The licence is CC BY-ND 4.0. The US and Europe general feeds are left out (mostly politics).
+their page view counter (a 1x1 image in the text) stays in. The licence is CC BY-ND 4.0. Their photos are licensed
+separately: one is kept only if its own credit says CC BY, CC BY-SA, CC0 or public domain, and it is shown with that
+credit. Everything else (other licences, no licence, embeds) is dropped. The US and Europe general feeds are left out
+(mostly politics).
 """
 import argparse
 import re
@@ -30,6 +32,47 @@ ATTRS = {"a": {"href"}, "img": {"src", "alt", "width", "height"}}
 def category(feed: str) -> str:
     """'au-arts' -> 'Arts'; the general UK feed is 'General'."""
     return feed.split("-", 1)[1].capitalize() if "-" in feed else "General"
+
+
+PHOTOS = "https://images.theconversation.com/"
+# Licence links that allow showing the photo here. "nc" (non-commercial) and "nd" (no derivatives) are left out.
+FREE_LINK = re.compile(r"^https?://creativecommons\.org/(licenses/(by|by-sa)/(\d\.\d)|publicdomain/(zero|mark)/)")
+
+
+def licence_of(figure) -> str | None:
+    """The photo's licence if it is a free one. A licence link decides; without one, only a public domain statement."""
+    link = figure.css_first("figcaption .attribution a.license")
+    if link is not None:
+        found = FREE_LINK.match(link.attributes.get("href") or "")
+        if not found:
+            return None
+        if found.group(2):
+            return f"CC {found.group(2).upper()} {found.group(3)}"
+        return "CC0" if found.group(4) == "zero" else "Public domain"
+    credit = figure.css_first("figcaption .attribution")
+    text = credit.text() if credit is not None else ""
+    if re.search(r"\bCC0\b", text):
+        return "CC0"
+    return "Public domain" if re.search(r"\bpublic domain\b", text, re.I) else None
+
+
+def free_photos(html: str) -> list[dict]:
+    photos = []
+    for figure in HTMLParser(html).css("figure"):
+        img, licence = figure.css_first("img"), licence_of(figure)
+        url = (img.attributes.get("src") or "") if img is not None else ""
+        if not (licence and url.startswith(PHOTOS)):
+            continue
+        caption, source = figure.css_first("figcaption .caption"), figure.css_first("figcaption .attribution .source")
+        if source is None:
+            source = figure.css_first("figcaption .attribution")
+        photos.append({
+            "url": url,
+            "caption": (caption.text(strip=True) if caption is not None else "") or None,
+            "credit": (source.text(strip=True) if source is not None else "") or None,
+            "license_note": licence,
+        })
+    return photos
 
 
 def clean_body(html: str) -> str:
@@ -59,7 +102,7 @@ def convert(entry: ET.Element) -> dict | None:
         "title": entry.findtext("a:title", "", NS).strip(), "author": "; ".join(a for a in authors if a) or None,
         "published_at": entry.findtext("a:published", "", NS), "language": "en", "categories": [],
         "body_html": body_html, "body_text": body_text, "word_count": len(body_text.split()),
-        "license": LICENSE, "repost_note": None,
+        "license": LICENSE, "repost_note": None, "images": free_photos(content),
     }
 
 
@@ -90,7 +133,7 @@ def main() -> None:
         return
     with common.connect() as conn, conn.cursor() as cur:
         for article in articles:
-            common.save_article(cur, article, [])
+            common.save_article(cur, article, article.pop("images"))
     print("saved")
 
 

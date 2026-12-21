@@ -16,7 +16,7 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from api import articles as A
 from embed.bedrock import DIMENSIONS, MODEL
-from embed.workers_ai import pick_ids
+from embed.workers_ai import LIGHT, pick_ids
 from ingest import common
 from ranking import questions
 
@@ -30,6 +30,13 @@ def main() -> None:
     common.load_env()
     with common.connect() as conn, conn.cursor() as cur:
         chosen = set(pick_ids())  # embeddings of articles that dropped out of the top list stay local, not in the index
+        # The Conversation's articles are not ranked, only checked for grim subjects: every light one goes in.
+        cur.execute(
+            "SELECT a.id FROM news_articles a JOIN article_scores s ON s.article_id = a.id "
+            "WHERE a.source = 'theconversation' AND s.question = 'grim' AND s.model = %s AND s.value < %s",
+            (questions.MODEL, LIGHT),
+        )
+        chosen |= {i for (i,) in cur.fetchall()}
         cur.execute("SELECT article_id, embedding::text FROM article_embeddings_titan WHERE model=%s ORDER BY article_id", (MODEL,))
         rows = [(i, v) for i, v in cur.fetchall() if i in chosen][: args.count]
         ids, vectors, metas = [], [], []
