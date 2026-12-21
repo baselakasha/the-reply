@@ -88,10 +88,16 @@ resource "aws_lambda_function" "api" {
   architectures = ["arm64"] # cheaper and faster than x86; the zip is built for it
   handler       = "lambda_app.handler.handler"
   memory_size   = 1024 # uses about 290 MB; the rest buys CPU (it scales with memory), which halves the cold start
-  timeout       = 15  # embed plus the judge's 3 second limit, with margin
+  timeout       = 15   # embed plus the judge's 3 second limit, with margin
 
+  # The zip is only used to create the function. After that the code belongs to the deploy workflow, so an apply never
+  # overwrites what CI shipped (and the infra workflow needs no zip).
   filename         = local.lambda_zip
-  source_code_hash = filebase64sha256(local.lambda_zip)
+  source_code_hash = try(filebase64sha256(local.lambda_zip), null)
+
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
 
   environment {
     variables = {

@@ -20,6 +20,11 @@ output "cloudfront_distribution_id" {
 }
 
 output "ci_role_arn" {
-  description = "Set as the GitHub repository variable AWS_ROLE_ARN for the deploy workflow."
+  description = "GitHub repository variable AWS_DEPLOY_ROLE_ARN (deploy.yml)."
   value       = aws_iam_role.ci.arn
+}
+
+output "infra_role_arn" {
+  description = "GitHub repository variable AWS_INFRA_ROLE_ARN (infra.yml)."
+  value       = aws_iam_role.infra.arn
 }

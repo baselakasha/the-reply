@@ -36,7 +36,7 @@ TTY=""
 run() {
   docker run --rm $TTY --user "$(id -u):$(id -g)" \
     -v "$HERE/..":/repo -w /repo/infra-aws -e HOME=/tmp \
-    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION -e TF_VAR_account_id -e TF_VAR_alert_email \
+    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_SESSION_TOKEN -e AWS_REGION -e TF_VAR_account_id -e TF_VAR_alert_email \
     "$IMAGE" "$@"
 }
 

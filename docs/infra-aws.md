@@ -61,11 +61,32 @@ aws ssm put-parameter --name /the-reply/typesafe-api-key --type SecureString --o
 2. Once the certificate is `ISSUED`, run `infra-aws/tofu.sh apply`.
 3. In Cloudflare DNS, add `CNAME @ -> <cloudfront domain>`, **proxied**. SSL/TLS mode is `full`. These records are added by hand.
 
+## CI
+
+| Workflow | When | Does | AWS role |
+|---|---|---|---|
+| `deploy.yml` | every push to `main`, or by hand | tests, builds, ships the Lambda code and the site, smoke tests, tags `v1.<commit count>` | `the-reply-ci` (ship code only) |
+| `infra.yml` | by hand, owner only, from `main` | validate, plan, then apply if ticked | `the-reply-infra` (administrator) |
+
+Neither stores an AWS key. CI owns the Lambda's code and OpenTofu its settings: after a change to the handler or the vectors, push to `main`; `tofu apply` will not ship code.
+
+One-off setup, after the first apply from a laptop:
+
+```bash
+aws s3 cp data/export/vectors.npy s3://<articles_bucket>/vectors/vectors.npy     # repeat after every re-embed
+aws s3 cp data/export/ids.json    s3://<articles_bucket>/vectors/ids.json
+aws s3 cp data/export/meta.json   s3://<articles_bucket>/vectors/meta.json
+gh variable set AWS_DEPLOY_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw ci_role_arn)"
+gh variable set AWS_INFRA_ROLE_ARN --body "$(infra-aws/tofu.sh output -raw infra_role_arn)"
+gh variable set CLOUDFRONT_DISTRIBUTION_ID --body "$(infra-aws/tofu.sh output -raw cloudfront_distribution_id)"
+gh variable set SMOKE_URL --body "$(infra-aws/tofu.sh output -raw site_url)"
+gh secret set BUDGET_ALERT_EMAIL        # paste the address when asked
+```
+
 ## Things to know
 
 - **The CloudFront address is still open.** `*.cloudfront.net` skips Cloudflare's bot protection. Not yet locked down.
 - **Matching.** Titan scores run lower than Cloudflare's: real remarks 0.21 to 0.64, gibberish 0.21 to 0.31. No cosine threshold separates them, so the judge decides. Without its key the Lambda falls back to the cosine pick.
 - **Spending.** `the-reply-monthly` is a $5 budget. At 80% of actual spend a policy denying Bedrock is attached to the Lambda role. Billing data is up to about a day late. The account allows 10 concurrent Lambda executions.
-- **Deploys are manual, and there is no CI.** The `the-reply-ci` role exists, but no workflow uses it yet, so tests do not run on push either. Run `uv run pytest` in `code/` before deploying.
 - **Web Analytics** for `thereply.news` still runs on Cloudflare. It is no longer managed by any OpenTofu state; change it in the dashboard.
 - State bucket: `the-reply-tofu-state-<account>`. `tofu.sh` passes the name with `-backend-config`.

@@ -1,0 +1,84 @@
+name: Infrastructure (OpenTofu)
+
+# Manual only. Nothing here runs on a push or a pull request: you start it from the Actions tab, and every job refuses
+# to run unless the repository owner started it (and, for a re-run, is the one re-running it), from main.
+#
+# Stages: validate -> plan -> apply. Validate and plan always run. Apply runs only if you tick "Apply".
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the changes after the plan (leave unticked to stop after the plan)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time, and never cancel an apply half way.
+concurrency:
+  group: infra
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+
+jobs:
+  # No credentials: formatting and syntax only.
+  validate:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      IMAGE: ghcr.io/opentofu/opentofu:1.13.11 # keep in step with infra-aws/tofu.sh
+    steps:
+      # Pinned to an exact commit (the version is in the comment), because the next jobs hold infrastructure rights.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check formatting
+        run: docker run --rm -v "$PWD":/repo -w /repo/infra-aws "$IMAGE" fmt -check -diff
+      - name: Validate the configuration
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/repo -w /repo/infra-aws --entrypoint sh "$IMAGE" \
+            -c 'tofu init -backend=false -input=false -no-color >/dev/null && tofu validate -no-color'
+
+  plan:
+    needs: validate
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+      # It changes nothing and saves nothing. (A saved plan file would contain secrets.)
+      - name: Plan
+        env:
+          BUDGET_ALERT_EMAIL: ${{ secrets.BUDGET_ALERT_EMAIL }}
+        run: infra-aws/tofu.sh plan -input=false -lock-timeout=60s
+
+  apply:
+    needs: plan
+    if: inputs.apply && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+      # Plans again just before changing anything, so it acts on the current state of AWS.
+      - name: Apply
+        env:
+          BUDGET_ALERT_EMAIL: ${{ secrets.BUDGET_ALERT_EMAIL }}
+        run: infra-aws/tofu.sh apply -input=false -auto-approve -lock-timeout=60s

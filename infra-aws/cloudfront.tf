@@ -6,9 +6,9 @@
 locals {
   lambda_domain = regex("^https://([^/]+)/?$", aws_lambda_function_url.api.function_url)[0]
   # AWS-managed policies, referenced by id.
-  cache_optimized         = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
-  cache_disabled          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # CachingDisabled
-  origin_all_but_host     = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
+  cache_optimized     = "658327ea-f89d-4fab-a63d-7e88639e58f6" # CachingOptimized
+  cache_disabled      = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # CachingDisabled
+  origin_all_but_host = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # AllViewerExceptHostHeader
 }
 
 resource "aws_cloudfront_origin_access_control" "site" {
