@@ -2,7 +2,7 @@
 
 A newspaper that answers you. You write a short comment first, then a **real** news or blog article appears, laid out like a newspaper page. Nothing is written by AI: the articles come from open archives, and the comment only steers the pick. Your comment is never posted or saved.
 
-**Status:** live on Cloudflare. A comment is embedded and matched to a real article by meaning, with some variety so repeat comments don't always get the same story. Smarter matching is the next job. See `docs/` for the plan.
+**Status:** live on AWS, behind Cloudflare. A comment is embedded and matched to a real article by meaning, with some variety so repeat comments don't always get the same story. Smarter matching is the next job. See `docs/` for the plan.
 
 ## Content
 
@@ -37,7 +37,7 @@ code/scripts/db.sh backup       # writes data/backups/newspaper-<time>.dump
 code/scripts/db.sh restore FILE # replaces the database, asks first
 ```
 
-Production runs on Cloudflare (a Python Worker, R2 for the articles, Vectorize for the vectors). Every push to `main` deploys it and tags the release. To rebuild the data and the setup from scratch, follow [docs/rebuild-data.md](docs/rebuild-data.md).
+Production runs on AWS (CloudFront, S3, a Python Lambda and Titan embeddings on Bedrock), with Cloudflare in front for DNS and bot protection. Deploys are manual for now: see [docs/infra-aws.md](docs/infra-aws.md). To rebuild the data and the setup from scratch, follow [docs/rebuild-data.md](docs/rebuild-data.md).
 
 `docker compose up` reloads the API and the site when you save. To run them outside Docker:
 
@@ -55,8 +55,9 @@ All source code is in `code/`. Docs are in `docs/`.
 - `ranking/` scores every article once with [TypeSafe](https://typesafe.ai)'s Jev model. The ranking is computed in code from those answers.
 - `api/` is a small FastAPI app.
 - `web/` is React and TypeScript with atomic design.
-- `docs/` holds the design, the MVP plan and the plan for moving to Cloudflare.
-- Analytics is described in [docs/analytics.md](docs/analytics.md): Cloudflare Web Analytics for visits and Workers Analytics Engine for activity. Neither receives what a reader wrote. `uv run --no-project code/scripts/stats.py` opens a usage report in your browser.
+- `lambda_app/` is the API that runs on AWS; `infra-aws/` (repo root) declares the AWS resources.
+- `docs/` holds the design, the MVP plan and the earlier Cloudflare plan.
+- Analytics: Cloudflare Web Analytics for visits, and one log line per event in CloudWatch for activity. Neither receives what a reader wrote.
 
 ## Notes
 

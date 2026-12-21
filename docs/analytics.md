@@ -1,5 +1,9 @@
 # Analytics
 
+> Since 21 December 2026 the site runs on AWS. Visits are still counted by Cloudflare Web Analytics, now managed only in the
+> dashboard. Activity is one JSON line per event in CloudWatch Logs (`record()` in `code/lambda_app/handler.py`); the
+> Workers Analytics Engine sections below describe the old setup, and `scripts/stats.py` reads only that old data.
+
 Two things, both on Cloudflare and both free. Neither sets a cookie, so there is no consent banner. **Neither ever receives
 what a reader wrote.**
 

@@ -1,6 +1,6 @@
 # The Reply on AWS
 
-`thereply.news` has been served by AWS since 21 December 2026. Cloudflare stays in front as the DNS and proxy (bot protection); the old Worker is kept on its workers.dev address as a fallback.
+`thereply.news` has been served by AWS since 21 December 2026. Cloudflare stays in front as the DNS and proxy (bot protection). The old Cloudflare Worker, R2 buckets and Vectorize index were deleted the same day.
 
 ```
 Visitor -> Cloudflare (proxied CNAME) -> CloudFront -> S3 (React build)
@@ -40,7 +40,7 @@ From the repo root, with Docker running and the local database filled (see `rebu
 
 ```bash
 infra-aws/bootstrap.sh
-(cd code && uv run python -m embed.bedrock && uv run python -m embed.export_lambda ../data/lambda)
+(cd code && uv run python -m embed.bedrock && uv run python -m embed.export_lambda ../data/export)
 scripts/build_lambda.sh
 infra-aws/tofu.sh apply -var domain=          # also requests the certificate
 ```
@@ -48,7 +48,7 @@ infra-aws/tofu.sh apply -var domain=          # also requests the certificate
 Then, using the bucket names from `infra-aws/tofu.sh output`:
 
 ```bash
-aws s3 sync data/lambda/articles s3://<articles_bucket>/articles/ --content-type application/json
+aws s3 sync data/export/articles s3://<articles_bucket>/articles/ --content-type application/json
 (cd code/web && npm ci && npm run build)
 aws s3 sync code/web/dist s3://<site_bucket>/ --delete --exclude index.html --cache-control "public,max-age=31536000,immutable"
 aws s3 cp code/web/dist/index.html s3://<site_bucket>/index.html --cache-control no-cache
@@ -66,5 +66,6 @@ aws ssm put-parameter --name /the-reply/typesafe-api-key --type SecureString --o
 - **The CloudFront address is still open.** `*.cloudfront.net` skips Cloudflare's bot protection. Not yet locked down.
 - **Matching.** Titan scores run lower than Cloudflare's: real remarks 0.21 to 0.64, gibberish 0.21 to 0.31. No cosine threshold separates them, so the judge decides. Without its key the Lambda falls back to the cosine pick.
 - **Spending.** `the-reply-monthly` is a $5 budget. At 80% of actual spend a policy denying Bedrock is attached to the Lambda role. Billing data is up to about a day late. The account allows 10 concurrent Lambda executions.
-- **Deploys are manual.** A push to `main` still deploys only the Worker. The `the-reply-ci` role exists, but no workflow uses it yet.
+- **Deploys are manual, and there is no CI.** The `the-reply-ci` role exists, but no workflow uses it yet, so tests do not run on push either. Run `uv run pytest` in `code/` before deploying.
+- **Web Analytics** for `thereply.news` still runs on Cloudflare. It is no longer managed by any OpenTofu state; change it in the dashboard.
 - State bucket: `the-reply-tofu-state-<account>`. `tofu.sh` passes the name with `-backend-config`.

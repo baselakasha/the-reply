@@ -1,6 +1,6 @@
 """The AWS Lambda (lambda_app/handler.py): which article a comment gets, and how the API answers.
 
-Same behaviour as the Cloudflare Worker (tests/test_worker.py). Bedrock, S3 and the judge are replaced by small fakes, and the
+Bedrock, S3 and the judge are replaced by small fakes, and the
 vectors are tiny hand-made ones, so nothing here touches the network, AWS or the real .env.
 """
 import base64

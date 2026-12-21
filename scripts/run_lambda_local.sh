@@ -30,7 +30,7 @@ unset AWS_PROFILE
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 export ARTICLES_BUCKET="${ARTICLES_BUCKET:-the-reply-articles-${ACCOUNT}}"
 
-"$ROOT/scripts/build_lambda.sh" "${1:-$ROOT/data/lambda}"
+"$ROOT/scripts/build_lambda.sh" "${1:-$ROOT/data/export}"
 TASK="$ROOT/build/task"
 rm -rf "$TASK" && mkdir -p "$TASK" && unzip -q "$ROOT/build/lambda.zip" -d "$TASK"
 

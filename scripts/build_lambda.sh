@@ -4,12 +4,12 @@
 #   scripts/build_lambda.sh [DATA_DIR]
 #
 # DATA_DIR holds vectors.npy, ids.json and meta.json (written by code/embed/export_lambda.py); it defaults to
-# data/lambda. Without it the zip is built without vectors, which is enough for `infra-aws/tofu.sh plan` but not
+# data/export. Without it the zip is built without vectors, which is enough for `infra-aws/tofu.sh plan` but not
 # for a working site. numpy is installed for the Lambda runtime, not for this machine, so nothing here needs Docker.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DATA="${1:-$ROOT/data/lambda}"
+DATA="${1:-$ROOT/data/export}"
 OUT="$ROOT/build"
 STAGE="$OUT/lambda"
 PYTHON_VERSION="3.13" # keep in step with runtime in infra-aws/lambda.tf

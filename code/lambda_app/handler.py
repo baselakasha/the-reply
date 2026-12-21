@@ -1,6 +1,6 @@
 """The Reply, on AWS. One Lambda behind a function URL: the API under /api/*; CloudFront serves the React build from S3.
 
-The same routes and behaviour as the Cloudflare Worker (worker/src/entry.py), which stays live until the cutover.
+Routes:
 
   GET  /api/config                 -> {"gentleOnly": bool}
   POST /api/match  {"comment": "", "seen": [ids]} -> an article that fits the comment, or 404 {"error": "no_match"}
@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-# The judge questions must stay identical to the Worker's and to benchmark/judge_variants.py LIVE_QUESTIONS (a test checks it).
+# The judge questions must stay identical to benchmark/judge_variants.py LIVE_QUESTIONS (a test checks it).
 JUDGE_URL = "https://api.typesafe.ai/v1/systemone"
 JUDGE_MODEL = "jev-1.14.0"
 JUDGE_QUESTIONS = {
