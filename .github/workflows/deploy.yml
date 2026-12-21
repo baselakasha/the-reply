@@ -1,18 +1,16 @@
 name: Build and deploy
 
-# Runs on every commit or merge to main (a merged pull request is a push to main).
-# Stage 1, test: the unit tests run first, in two jobs that need no secrets. Stage 2, deploy: build, check, deploy to
-# Cloudflare, then smoke test the live site. The deploy job only starts if every test job passed.
-# Pull requests alone do nothing.
-# It can also be started by hand from the Actions tab.
+# Runs on every commit or merge to main, and by hand from the Actions tab.
+# Stage 1, test: two jobs that hold no credentials. Stage 2, deploy: build, ship to AWS, smoke test, tag. The deploy job
+# only starts if every test job passed. No AWS key is stored in GitHub: the job signs in with OIDC (infra-aws/ci.tf).
+# The settings it needs are listed in docs/infra-aws.md.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# "write" is only used to push the release tag after a successful deploy.
 permissions:
-  contents: write
+  contents: read
 
 # One deploy at a time. A running deploy is never cancelled half way; the next one waits.
 concurrency:
@@ -20,17 +18,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  WRANGLER_SEND_METRICS: "false"
-  WRANGLER_HIDE_BANNER: "true"
+  AWS_REGION: eu-west-2
 
 jobs:
-  # Stage 1. These jobs hold no secrets and can only read the repository. If either fails, nothing is deployed.
   test-python:
-    name: Test the Worker and the data scripts
+    name: Test the API and the data scripts
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -39,7 +33,7 @@ jobs:
           cache-dependency-glob: code/uv.lock
 
       # --frozen: use the committed uv.lock exactly, and fail rather than change it.
-      - name: Run the Python tests (Worker picking logic, ingest, ranking, embed scripts)
+      - name: Run the Python tests
         working-directory: code
         run: uv run --frozen pytest
 
@@ -47,8 +41,6 @@ jobs:
     name: Test the front end
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -65,15 +57,17 @@ jobs:
           npm run typecheck
           npm test
 
-  # Stage 2.
-  build-and-deploy:
+  deploy:
     needs: [test-python, test-web]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The "production" environment lets you add approval rules in the repo settings later.
-    environment: production
+    # No "environment:" here on purpose: it would change the OIDC subject, and AWS trusts only the main branch.
+    permissions:
+      id-token: write # sign in to AWS with OIDC
+      contents: write # push the release tag
     steps:
-      # Actions are pinned to exact commits (the version is in the comment), because this job holds a deploy token.
+      # Actions are pinned to exact commits (the version is in the comment), because this job can change production.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history, to number the release from the commit count
@@ -92,33 +86,55 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - name: Build the web app (typecheck + build)
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      # The vectors are built from the local database, so they are not in Git: a copy is kept in S3.
+      - name: Fetch the vectors
+        run: |
+          account="$(aws sts get-caller-identity --query Account --output text)"
+          echo "SITE_BUCKET=the-reply-site-$account" >> "$GITHUB_ENV"
+          aws s3 sync "s3://the-reply-articles-$account/vectors/" data/export/ --only-show-errors
+          for f in vectors.npy ids.json meta.json; do
+            test -s "data/export/$f" || { echo "::error::data/export/$f is missing from S3 (see docs/infra-aws.md)"; exit 1; }
+          done
+
+      - name: Build the Lambda zip
+        run: scripts/build_lambda.sh
+
+      - name: Build the web app
         working-directory: code/web
         run: |
           npm ci
           npm run build
 
-      - name: Check the Worker (syntax, then a deploy dry run that validates the config and bundle)
-        working-directory: code/worker
+      - name: Deploy the API
         run: |
-          python3 -m py_compile src/entry.py
-          uv run pywrangler deploy --dry-run
+          aws lambda update-function-code --function-name the-reply-api --zip-file fileb://build/lambda.zip --query LastUpdateStatus --output text
+          aws lambda wait function-updated-v2 --function-name the-reply-api
 
-      - name: Deploy to Cloudflare
-        working-directory: code/worker
+      # Hashed assets first and cached for a year; index.html last and never cached, so it never points at a missing file.
+      # Old assets are left in place, so a page that is already open keeps working.
+      - name: Deploy the site
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: uv run pywrangler deploy
-
-      - name: Smoke test the live site
-        if: vars.SITE_URL != ''
-        env:
-          SITE_URL: ${{ vars.SITE_URL }}
+          DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
         run: |
-          for i in $(seq 1 12); do curl -fsS "$SITE_URL/api/config" && break; sleep 5; done
-          curl -fsS "$SITE_URL/" -o /dev/null
-          curl -fsS -X POST "$SITE_URL/api/match" -H 'content-type: application/json' \
+          aws s3 sync code/web/dist "s3://$SITE_BUCKET/" --exclude index.html --cache-control "public,max-age=31536000,immutable" --only-show-errors
+          aws s3 cp code/web/dist/index.html "s3://$SITE_BUCKET/index.html" --cache-control no-cache --content-type "text/html; charset=utf-8" --only-show-errors
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" --query Invalidation.Status --output text
+
+      # Against the CloudFront address: Cloudflare's bot protection would challenge a CI runner on the real domain.
+      - name: Smoke test
+        env:
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+        run: |
+          test -n "$SMOKE_URL" || { echo "::error::Set the repository variable SMOKE_URL"; exit 1; }
+          for i in $(seq 1 12); do curl -fsS "$SMOKE_URL/api/config" && break; sleep 5; done
+          curl -fsS "$SMOKE_URL/" -o /dev/null
+          curl -fsS -X POST "$SMOKE_URL/api/match" -H 'content-type: application/json' \
             -d '{"comment":"This is why we need to protect the bees. No bees, no food.","seen":[]}' > match.json
           python3 -c "import json; d = json.load(open('match.json')); assert d['id'] and d['rail']['nearby'], d; print('matched:', d['title'])"
 
@@ -128,7 +144,3 @@ jobs:
           git tag "$APP_VERSION" "$GITHUB_SHA"
           git push origin "refs/tags/$APP_VERSION"
           echo "::notice::Released $APP_VERSION ($APP_COMMIT)"
-
-      - name: Note when the smoke test is skipped
-        if: vars.SITE_URL == ''
-        run: echo "::notice::Deployed, but the smoke test was skipped. Set the repository variable SITE_URL to enable it."

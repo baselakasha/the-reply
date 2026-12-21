@@ -48,7 +48,7 @@ NEW.update({
                   "false": "`article` does not show what `comment` is pointing at."}),
 })
 QUESTIONS = {**atomic.PICK_QUESTIONS, "bears_on": atomic.QUESTIONS["bears_on"], **NEW}
-# What the Worker asks (worker/src/entry.py JUDGE_QUESTIONS; a test checks they are identical): the average of these answers picks the article.
+# What the live site asks (lambda_app/handler.py JUDGE_QUESTIONS; a test checks the names match): the average of these answers picks the article.
 LIVE_QUESTIONS = {k: QUESTIONS[k] for k in ("main_subject", "bears_on", "fitting_reply", "more_than_topic", "shows_the_point")}
 SCORES = {
     "current (main_subject, same-area)": lambda a: atomic.pick_score(a),

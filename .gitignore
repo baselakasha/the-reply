@@ -5,6 +5,7 @@ data/
 logs/
 node_modules/
 code/web/dist/
+build/
 .DS_Store
 .terraform/
 *.tfstate
