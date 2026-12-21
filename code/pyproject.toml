@@ -3,6 +3,7 @@ name = "newspaper"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
+    "boto3>=1.45.5",
     "fastapi>=0.168.1",
     "httpx>=0.29.0",
     "mwparserfromhell>=0.7.3",
@@ -16,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "numpy>=2.5.5",
     "pytest>=9.2.0",
 ]
 
