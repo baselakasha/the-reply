@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import type { Article } from "../../api/types";
 import { usePhotoKind } from "../../hooks/usePhotoKind";
 import { prepareBody } from "../../lib/body";
-import { archiveAge } from "../../lib/format";
+import { archiveAge, shortAuthor } from "../../lib/format";
 import { ArchiveStamp } from "../atoms/ArchiveStamp";
 import { Heading } from "../atoms/Heading";
 import { ArticleMeta } from "../molecules/ArticleMeta";
 import { Attribution } from "../molecules/Attribution";
+import { Byline } from "../molecules/Byline";
 import { PhotoFigure } from "../molecules/PhotoFigure";
 import { ArticleBody } from "./ArticleBody";
 import { PhotoLayout } from "./PhotoLayout";
@@ -35,6 +36,7 @@ export function StoryView({ article }: { article: Article }) {
         <PhotoLayout kind={kind} images={article.images} title={article.title} topic={article.categories[0] ?? null} />
       )}
       <ArticleBody body={body} columns={article.wordCount > 250} />
+      {article.author && shortAuthor(article.author) !== article.author && <Byline author={article.author} />}
       <Attribution source={article.source} url={article.url} license={article.license} repostNote={article.repostNote} />
     </div>
   );

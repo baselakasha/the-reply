@@ -17,6 +17,11 @@
 .body ul, .body ol { padding-left: 1.6rem; margin: 0 0 0.9em; }
 .body li { margin-bottom: 0.4em; }
 .body a { overflow-wrap: anywhere; }
+/* Dividers inside a story, and the line between two of them (usually a pointer to another story). */
+.body hr { border: 0; border-top: 1px solid var(--ink); opacity: 0.25; margin: 0.9em 0; break-after: avoid; }
+.body hr + p:has(+ hr) { text-align: left; font-size: 1rem; margin-bottom: 0; }
+/* A 1x1 counter image still loads, but takes no space. */
+.body img[width="1"][height="1"] { position: absolute; opacity: 0; pointer-events: none; }
 @media (min-width: 40rem) {
   .columns { column-count: 2; column-gap: 2rem; column-rule: 1px solid var(--ink); }
 }

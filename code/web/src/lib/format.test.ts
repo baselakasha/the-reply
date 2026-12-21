@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { archiveAge, bylineText, formatDate, readMinutes, stampDate, todayLine, yearOf } from "./format";
+import { archiveAge, bylineText, creditList, shortAuthor, formatDate, readMinutes, stampDate, todayLine, yearOf } from "./format";
 
 describe("formatDate", () => {
   it("writes the date in full, in UTC", () => {
@@ -68,5 +68,19 @@ describe("bylineText", () => {
     expect(bylineText("Ann Lee")).toBe("Words by Ann Lee");
     expect(bylineText("Interviews by Georgina Lawton")).toBe("Interviews by Georgina Lawton");
     expect(bylineText(null)).toBe("Unsigned");
+  });
+});
+
+describe("long credits", () => {
+  const two = "Ann Lee, Lecturer, A University; Bo Chan, Professor of Entomology, B University";
+  it("keeps short ones as they are and reduces long ones to names", () => {
+    expect(shortAuthor("Ann Lee")).toBe("Ann Lee");
+    expect(shortAuthor(two)).toBe("Ann Lee and Bo Chan");
+    expect(shortAuthor(`${two}; Cy Ode, Fellow, C University`)).toBe("Ann Lee and 2 others");
+    expect(shortAuthor(null)).toBe("Unsigned");
+  });
+  it("lists one entry per author", () => {
+    expect(creditList(two)).toHaveLength(2);
+    expect(creditList(null)).toEqual([]);
   });
 });

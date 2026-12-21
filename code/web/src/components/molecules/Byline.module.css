@@ -1,0 +1,2 @@
+.byline { font-size: 0.95rem; font-style: italic; color: var(--ink-soft); line-height: 1.4; }
+.byline > * + * { margin-top: 0.3rem; }

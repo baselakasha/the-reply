@@ -16,14 +16,24 @@ function isStandfirst(p: Element): boolean {
 
 export function prepareBody(html: string): PreparedBody {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  // The Conversation's republishing rules require its 1x1 page view counter to stay in the text.
-  doc.querySelectorAll('figure, img:not([src^="https://counter.theconversation.com/"])').forEach((el) => el.remove());
+  // A 1x1 image is a page view counter, which some licences require to stay in the text. It is not a photo.
+  doc.querySelectorAll('figure, img:not([width="1"][height="1"])').forEach((el) => el.remove());
   // "Related: <link to another story>" lines are navigation on the original site, not part of the story.
   doc.querySelectorAll("p").forEach((p) => {
     if (/^related:?\s/i.test(p.textContent?.trim() ?? "") && p.querySelector("a")) p.remove();
   });
   doc.querySelectorAll("p").forEach((p) => {
     if (!p.textContent?.trim() && !p.querySelector("a, img")) p.remove();
+  });
+  // Lists whose entries had only links that did not survive the ingest: empty bullets under a lonely heading.
+  doc.querySelectorAll("li").forEach((li) => {
+    if (!li.textContent?.trim() && !li.querySelector("img")) li.remove();
+  });
+  doc.querySelectorAll("ul, ol").forEach((list) => {
+    if (list.children.length) return;
+    const before = list.previousElementSibling;
+    if (before && /^H[2-4]$/.test(before.tagName)) before.remove();
+    list.remove();
   });
   // The drop cap belongs on the first real paragraph of the story: not on a bold standfirst, and not on a
   // paragraph that comes after a heading, list or quotation.

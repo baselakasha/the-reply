@@ -68,11 +68,20 @@ describe("prepareBody related links", () => {
   });
 });
 
-describe("The Conversation's page view counter", () => {
+describe("a 1x1 page view counter", () => {
   it("stays in the text while other images go", () => {
     const counter = '<img src="https://counter.theconversation.com/content/1/count.gif" width="1" height="1">';
     const { html } = prepareBody(`<p>Words.</p><p>${counter}</p><img src="https://example.com/photo.jpg">`);
     expect(html).toContain("counter.theconversation.com");
     expect(html).not.toContain("photo.jpg");
+  });
+});
+
+describe("empty lists", () => {
+  it("drops bullets with nothing in them, and the heading left with no list", () => {
+    const { html, headings } = prepareBody('<p>Words.</p><h2>References</h2><ul><li> </li><li><a href="https://e.com"></a></li></ul><ul><li>Kept</li></ul>');
+    expect(html).not.toContain("References");
+    expect(html).toContain("Kept");
+    expect(headings).toEqual([]);
   });
 });

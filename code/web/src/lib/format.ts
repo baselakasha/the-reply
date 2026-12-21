@@ -37,6 +37,21 @@ export function bylineText(author: string | null): string {
   return /\bby\b/i.test(author) ? author : `Words by ${author}`;
 }
 
+/** A credit such as "Ann Lee, Lecturer, A University; Bo Chan, ..." as one entry per author. */
+export function creditList(author: string | null): string[] {
+  return (author ?? "").split(";").map((part) => part.trim()).filter(Boolean);
+}
+
+const LONG_CREDIT = 60;
+
+/** For the small line above a headline: names only when the full credit is long, and at most two of them. */
+export function shortAuthor(author: string | null): string {
+  if (!author) return "Unsigned";
+  if (author.length <= LONG_CREDIT) return author;
+  const names = creditList(author).map((part) => part.split(",")[0].trim());
+  return names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(" and ");
+}
+
 export function readMinutes(wordCount: number): number {
   return Math.max(1, Math.round(wordCount / 230));
 }

@@ -2,12 +2,13 @@ import { useMemo } from "react";
 import type { Article } from "../../api/types";
 import { usePhotoKind } from "../../hooks/usePhotoKind";
 import { prepareBody } from "../../lib/body";
-import { archiveAge, bylineText } from "../../lib/format";
+import { archiveAge } from "../../lib/format";
 import { ArchiveStamp } from "../atoms/ArchiveStamp";
 import { Button } from "../atoms/Button";
 import { Heading } from "../atoms/Heading";
 import { ArticleMeta } from "../molecules/ArticleMeta";
 import { Attribution } from "../molecules/Attribution";
+import { Byline } from "../molecules/Byline";
 import { RailLink } from "../molecules/RailLink";
 import { SectionNav } from "../molecules/SectionNav";
 import { ArticleBody } from "./ArticleBody";
@@ -33,10 +34,10 @@ export function LongformView({ article, onOpen, onAgain }: Props) {
           <PhotoLayout kind={kind} images={article.images} title={article.title} topic={article.categories[0] ?? null} />
         </div>
         <div className={styles.titles}>
-          <ArticleMeta source={article.source} author={article.author} wordCount={article.wordCount} showReadTime />
+          <ArticleMeta source={article.source} author={article.author} wordCount={article.wordCount} showReadTime hideAuthor />
           <div className={styles.headline}><Heading level={1} size="headline">{article.title}</Heading></div>
           <div className={styles.bylineRow}>
-            <div className={styles.byline}>{bylineText(article.author)}</div>
+            <div className={styles.byline}><Byline author={article.author} /></div>
             {article.publishedAt && age && <ArchiveStamp iso={article.publishedAt} tier={age.tier} years={age.years} />}
           </div>
         </div>
