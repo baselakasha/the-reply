@@ -48,6 +48,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None, help="embed at most this many (for a test)")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--source", default=None, help="embed every article of this source instead of the chosen 12,500")
     args = ap.parse_args()
     common.load_env()
     for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_DEFAULT_REGION"):
@@ -59,10 +60,14 @@ def main() -> None:
         config=Config(retries={"max_attempts": 8, "mode": "adaptive"}, max_pool_connections=args.workers),
     )
 
-    ids = pick_ids()
     with common.connect() as conn, conn.cursor() as cur:
         cur.execute(DDL)
         conn.commit()
+        if args.source:
+            cur.execute("SELECT id FROM news_articles WHERE source=%s ORDER BY id", (args.source,))
+            ids = [r[0] for r in cur.fetchall()]
+        else:
+            ids = pick_ids()
         cur.execute("SELECT article_id FROM article_embeddings_titan WHERE model=%s", (MODEL,))
         done_ids = {r[0] for r in cur.fetchall()}
         todo = [i for i in ids if i not in done_ids]

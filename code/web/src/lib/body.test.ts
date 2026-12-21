@@ -67,3 +67,12 @@ describe("prepareBody related links", () => {
     expect(html).toBe('<p data-lead="">Story.</p><p>Related reading is good.</p>');
   });
 });
+
+describe("The Conversation's page view counter", () => {
+  it("stays in the text while other images go", () => {
+    const counter = '<img src="https://counter.theconversation.com/content/1/count.gif" width="1" height="1">';
+    const { html } = prepareBody(`<p>Words.</p><p>${counter}</p><img src="https://example.com/photo.jpg">`);
+    expect(html).toContain("counter.theconversation.com");
+    expect(html).not.toContain("photo.jpg");
+  });
+});

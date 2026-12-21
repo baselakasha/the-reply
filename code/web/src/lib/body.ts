@@ -16,13 +16,14 @@ function isStandfirst(p: Element): boolean {
 
 export function prepareBody(html: string): PreparedBody {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("figure, img").forEach((el) => el.remove());
+  // The Conversation's republishing rules require its 1x1 page view counter to stay in the text.
+  doc.querySelectorAll('figure, img:not([src^="https://counter.theconversation.com/"])').forEach((el) => el.remove());
   // "Related: <link to another story>" lines are navigation on the original site, not part of the story.
   doc.querySelectorAll("p").forEach((p) => {
     if (/^related:?\s/i.test(p.textContent?.trim() ?? "") && p.querySelector("a")) p.remove();
   });
   doc.querySelectorAll("p").forEach((p) => {
-    if (!p.textContent?.trim() && !p.querySelector("a")) p.remove();
+    if (!p.textContent?.trim() && !p.querySelector("a, img")) p.remove();
   });
   // The drop cap belongs on the first real paragraph of the story: not on a bold standfirst, and not on a
   // paragraph that comes after a heading, list or quotation.
