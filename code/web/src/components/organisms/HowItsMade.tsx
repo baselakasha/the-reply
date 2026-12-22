@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { DOC, type Block } from "../../lib/doc";
 import { DocText } from "../molecules/DocText";
+import { GitHubLink } from "../molecules/GitHubLink";
 import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import styles from "./HowItsMade.module.css";
 
@@ -27,6 +28,7 @@ export default function HowItsMade({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     dialog.current!.showModal();
+    dialog.current!.querySelector("button")!.focus(); // the close button, not the GitHub link before it
     const before = document.body.style.overflow;
     document.body.style.overflow = "hidden"; // only the sheet scrolls while it is open
     return () => { document.body.style.overflow = before; };
@@ -67,7 +69,10 @@ export default function HowItsMade({ onClose }: { onClose: () => void }) {
     >
       <div className={styles.inside}>
         <header className={styles.top}>
-          <h1 id="made-title" className={styles.title}>{title}</h1>
+          <div>
+            <h1 id="made-title" className={styles.title}>{title}</h1>
+            <GitHubLink />
+          </div>
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close">×</button>
         </header>
         <div className={styles.columns}>

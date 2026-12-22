@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { SITE_NAME } from "../config";
 import { ErrorPanel } from "../components/molecules/ErrorPanel";
+import { GitHubLink } from "../components/molecules/GitHubLink";
 import { PeekTab } from "../components/molecules/PeekTab";
 import { CommentSection } from "../components/organisms/CommentSection";
 import { FallbackView } from "../components/organisms/FallbackView";
@@ -59,7 +60,10 @@ export function HomePage() {
     <NewspaperPage
       masthead={<Masthead gentle={gentle} onGentle={showSwitch ? toggle : undefined} status={status} showAbout={showAbout} onCloseAbout={closeAbout} />}
       footer={
-        <button type="button" className={styles.about} aria-haspopup="dialog" onClick={() => setShowMade(true)}>About this paper</button>
+        <>
+          <button type="button" className={styles.about} aria-haspopup="dialog" onClick={() => setShowMade(true)}>About this paper</button>
+          <GitHubLink />
+        </>
       }
     >
       {phase.kind === "nomatch" ? (

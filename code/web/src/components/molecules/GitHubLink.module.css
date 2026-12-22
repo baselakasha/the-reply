@@ -1,0 +1,6 @@
+.link {
+  display: inline-flex; align-items: center; gap: 0.6em; min-height: 2.75rem; color: var(--ink); text-decoration: none;
+  font: 400 0.75rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.link > span { width: 1.6em; height: 1.6em; }
+.link:hover { text-decoration: underline; }
