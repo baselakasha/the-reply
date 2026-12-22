@@ -2,6 +2,10 @@
 
 **Live site:** [thereply.news](https://thereply.news) · **With the interactive diagram:** [How I made this](https://thereply.news/?about)
 
+![A comment about penguins is typed, the paper replies with a story about Australia's penguin parade, and "How I made this" slides up](docs/images/demo.gif)
+
+<sub>Story from [Global Voices](https://globalvoices.org) (CC BY 3.0). Main photo by Larry Koester (CC BY 2.0).</sub>
+
 ## How it works
 
 [![Map of the system: the browser, Cloudflare, Amazon Web Services, TypeSafe, GitHub and the publishers, with lines between the parts that talk to each other](docs/images/how-it-works.png)](https://thereply.news/?about)
