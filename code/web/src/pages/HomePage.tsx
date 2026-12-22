@@ -30,7 +30,12 @@ export function HomePage() {
   const { comment, setComment, phase, send, openArticle, again } = useEdition(gentle);
   const [showAbout, setShowAbout] = useState(() => localStorage.getItem("reply.about") !== "closed");
 
-  const [showMade, setShowMade] = useState(false);
+  // thereply.news/?about links straight to "How I made this", and the address shows it while the page is open.
+  const [showMade, setShowMadeState] = useState(() => new URLSearchParams(window.location.search).has("about"));
+  const setShowMade = (open: boolean) => {
+    window.history.replaceState(null, "", open ? "?about" : window.location.pathname);
+    setShowMadeState(open);
+  };
 
   const closeAbout = () => {
     localStorage.setItem("reply.about", "closed");

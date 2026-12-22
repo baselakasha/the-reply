@@ -137,6 +137,15 @@ describe("HomePage", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("opens the documentation straight from a ?about link, and tidies the address on closing", async () => {
+    serve();
+    window.history.replaceState(null, "", "/?about");
+    render(<HomePage />);
+    expect(await screen.findByRole("dialog", { name: DOC.title })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(window.location.search).toBe("");
+  });
+
   it("shows the About note at first and closes it for good; the footer opens the documentation", async () => {
     serve();
     const { unmount } = render(<HomePage />);
