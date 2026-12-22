@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { SITE_NAME } from "../config";
 import { ErrorPanel } from "../components/molecules/ErrorPanel";
+import { PeekTab } from "../components/molecules/PeekTab";
 import { CommentSection } from "../components/organisms/CommentSection";
 import { FallbackView } from "../components/organisms/FallbackView";
 import { LongformView } from "../components/organisms/LongformView";
@@ -16,6 +17,8 @@ import { skeletonBars } from "../lib/skeleton";
 import styles from "./HomePage.module.css";
 
 const LONGFORM_WORDS = 700;
+// Loaded when first opened, so the documentation does not slow down the front page.
+const HowItsMade = lazy(() => import("../components/organisms/HowItsMade"));
 
 export function HomePage() {
   const config = useConfig();
@@ -27,13 +30,11 @@ export function HomePage() {
   const { comment, setComment, phase, send, openArticle, again } = useEdition(gentle);
   const [showAbout, setShowAbout] = useState(() => localStorage.getItem("reply.about") !== "closed");
 
+  const [showMade, setShowMade] = useState(false);
+
   const closeAbout = () => {
     localStorage.setItem("reply.about", "closed");
     setShowAbout(false);
-  };
-  const openAbout = () => {
-    localStorage.removeItem("reply.about");
-    setShowAbout(true);
   };
 
   const typing = phase.kind === "idle" && comment.length > 0;
@@ -53,7 +54,7 @@ export function HomePage() {
     <NewspaperPage
       masthead={<Masthead gentle={gentle} onGentle={showSwitch ? toggle : undefined} status={status} showAbout={showAbout} onCloseAbout={closeAbout} />}
       footer={
-        <button type="button" className={styles.about} onClick={openAbout}>About this paper</button>
+        <button type="button" className={styles.about} aria-haspopup="dialog" onClick={() => setShowMade(true)}>About this paper</button>
       }
     >
       {phase.kind === "nomatch" ? (
@@ -68,11 +69,17 @@ export function HomePage() {
             {waiting && <WakeSkeleton bars={bars} loading={phase.kind === "loading"} />}
             {article && <StoryView article={article} />}
           </div>
-          <SideRail article={article} bars={bars} onOpen={openArticle} />
+          {article && <SideRail article={article} onOpen={openArticle} />}
         </div>
       )}
       {phase.kind !== "nomatch" && phase.kind !== "error" && (
         <CommentSection phase={phase} comment={comment} onComment={setComment} onSend={send} onAgain={again} />
+      )}
+      <PeekTab onOpen={() => setShowMade(true)} />
+      {showMade && (
+        <Suspense fallback={null}>
+          <HowItsMade onClose={() => setShowMade(false)} />
+        </Suspense>
       )}
     </NewspaperPage>
   );

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { skeletonBars } from "./skeleton";
 
-const all = (s: ReturnType<typeof skeletonBars>) => [...s.headLines, ...s.col1, ...s.col2, ...s.railB];
+const all = (s: ReturnType<typeof skeletonBars>) => [...s.headLines, ...s.col1, ...s.col2];
 const awake = (s: ReturnType<typeof skeletonBars>) => all(s).filter((b) => b.on).length;
 
 describe("skeletonBars", () => {
-  it("has 17 bars, all asleep before anything is typed", () => {
+  it("has 14 bars, all asleep before anything is typed", () => {
     const s = skeletonBars(0);
-    expect(all(s)).toHaveLength(17);
+    expect(all(s)).toHaveLength(14);
     expect(awake(s)).toBe(0);
     expect(s.progress).toBe(0);
   });
@@ -18,19 +18,19 @@ describe("skeletonBars", () => {
   });
 
   it("wakes every bar at 24 characters and stays there", () => {
-    expect(awake(skeletonBars(24))).toBe(17);
-    expect(awake(skeletonBars(500))).toBe(17);
+    expect(awake(skeletonBars(24))).toBe(14);
+    expect(awake(skeletonBars(500))).toBe(14);
     expect(skeletonBars(500).progress).toBe(1);
   });
 
-  it("wakes the bars in reading order: headline first, then columns, then the rail", () => {
+  it("wakes the bars in reading order: headline first, then columns", () => {
     const s = skeletonBars(2); // 2 of 24 characters, about 2 bars
     expect(s.headLines.map((b) => b.on)).toEqual([true, true]);
     expect(s.col1.every((b) => !b.on)).toBe(true);
   });
 
   it("wakes everything while loading, whatever was typed", () => {
-    expect(awake(skeletonBars(0, true))).toBe(17);
+    expect(awake(skeletonBars(0, true))).toBe(14);
   });
 
   it("gives widths as percentages", () => {

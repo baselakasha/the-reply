@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, makeArticle } from "../test/fixtures";
+import { DOC } from "../lib/doc";
 import { HomePage } from "./HomePage";
 
 const fetchMock = vi.fn();
@@ -125,7 +126,18 @@ describe("HomePage", () => {
     });
   });
 
-  it("shows the About note at first, closes it for good, and reopens it from the footer", async () => {
+  it("opens the documentation from the peeking tab and closes it again", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(<HomePage />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: DOC.title }));
+    expect(await screen.findByRole("dialog", { name: DOC.title })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows the About note at first and closes it for good; the footer opens the documentation", async () => {
     serve();
     const { unmount } = render(<HomePage />);
     expect(screen.getByRole("complementary", { name: "About this newspaper" })).toBeTruthy();
@@ -138,7 +150,7 @@ describe("HomePage", () => {
     expect(screen.queryByRole("complementary", { name: "About this newspaper" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "About this paper" }));
-    expect(screen.getByRole("complementary", { name: "About this newspaper" })).toBeTruthy();
-    expect(localStorage.getItem("reply.about")).toBeNull();
+    expect(await screen.findByRole("dialog", { name: DOC.title })).toBeTruthy();
+    expect(localStorage.getItem("reply.about")).toBe("closed");
   });
 });

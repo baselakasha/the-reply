@@ -1,0 +1,44 @@
+.diagram { display: flex; flex-direction: column; gap: 1rem; }
+
+.map { position: relative; width: 100%; }
+.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* currentColor is the area's own tone. */
+.zone { fill: currentColor; fill-opacity: 0.09; stroke: currentColor; stroke-width: 1.5; }
+.zoneBar {
+  position: absolute; display: flex; align-items: center; gap: 0.5em; padding: 0 0.6em; overflow: hidden; white-space: nowrap;
+  font: 600 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.zoneBar > :first-child { width: 1.5em; height: 1.5em; }
+.wire { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0.45; transition: opacity 0.2s; }
+.wire.faint { opacity: 0.1; }
+.wire.near { opacity: 1; stroke: var(--pencil); stroke-width: 2.5; }
+
+.node {
+  position: absolute; display: flex; align-items: center; justify-content: flex-start; gap: 0.35rem; padding: 0.15rem 0.25rem 0.15rem 0.3rem; cursor: pointer;
+  color: var(--ink); background: var(--paper-card); border: 1.5px solid var(--ink); text-align: left;
+  font: 700 0.85rem/1.1 var(--font-head); transition: opacity 0.2s;
+}
+/* While one part is pointed at, those it does not talk to fade back, but stay legible and clickable. */
+.node:not([data-lit]) { color: var(--ink-soft); border-style: dashed; background: var(--paper); }
+.node > :first-child { width: 1.6rem; height: 1.6rem; }
+.node:hover { z-index: 3; background: var(--paper-deep); }.node[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.node:focus-visible { z-index: 3; outline: 2px solid var(--pencil); outline-offset: 5px; }
+
+.tip {
+  position: absolute; bottom: calc(100% + 8px); left: 0; width: 14rem; padding: 0.5rem 0.7rem; display: none; pointer-events: none;
+  background: var(--ink); color: var(--paper); font: italic 400 0.95rem/1.35 var(--font-body); text-align: left;
+}
+.node[data-side="left"] .tip { left: auto; right: 0; }
+.node[data-low] .tip { bottom: auto; top: calc(100% + 8px); }
+.node:focus-visible .tip { display: block; }
+@media (hover: hover) { .node:hover .tip { display: block; } }
+
+/* A sidebar note, ruled above like a column. Not a frame: that is what the comment box looks like. */
+.detail:not(:empty) { border-top: 4px solid var(--pencil); padding-top: 0.9rem; }
+.diagram p.hint { margin: 0; text-align: center; font: 600 0.75rem/1.5 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.detail h3.name { margin: 0; font: 900 1.6rem/1.15 var(--font-head); }
+.what { margin: 0.25rem 0 0; font-style: italic; color: var(--ink-soft); }
+.facts { margin: 0.9rem 0 0; }
+.facts dt { font: 600 0.75rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--pencil); }
+.facts dd { margin: 0.1rem 0 0.8rem; }
+.facts dd:last-child { margin-bottom: 0; }

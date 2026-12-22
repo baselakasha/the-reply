@@ -1,0 +1,42 @@
+/* A broadsheet that comes up from the bottom edge and runs on past it: no bottom border, no gap below. */
+.sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0 auto; padding: 0; color: var(--ink); background: var(--paper);
+  width: min(76rem, calc(100% - 1rem)); max-width: none; height: calc(100dvh - 2.5rem); max-height: none;
+  border: 1.5px solid var(--ink); border-bottom: 0; box-shadow: 0 -10px 40px rgb(28 24 20 / 0.35);
+}
+.sheet[open] { animation: slide-up 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sheet::backdrop { background: rgb(28 24 20 / 0.55); }
+@keyframes slide-up { from { transform: translateY(100%); } to { transform: none; } }
+
+.inside { display: flex; flex-direction: column; height: 100%; padding: 0.75rem 1.5rem 0; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 4px double var(--ink); padding-bottom: 0.5rem; }
+.title { margin: 0; font: 900 clamp(1.5rem, 3.5vw, 2.2rem)/1.15 var(--font-head); }
+.close { flex: none; width: 2.75rem; height: 2.75rem; padding: 0; background: none; border: 0; cursor: pointer; color: var(--ink); font-size: 2rem; line-height: 1; }
+
+.columns { flex: 1; min-height: 0; display: flex; gap: 2rem; }
+.contents { flex: 0 0 13rem; padding-top: 1.25rem; border-right: 1px solid var(--ink); overflow-y: auto; }
+.contents ol { margin: 0; padding: 0; list-style: none; }
+.contents a {
+  display: block; padding: 0.5rem 0.75rem 0.5rem 0.7rem; border-left: 3px solid transparent;
+  color: var(--ink); text-decoration: none; font: 700 1rem/1.25 var(--font-head);
+}
+.contents a:hover { background: var(--paper-deep); }
+.contents a[aria-current] { border-left-color: var(--pencil); color: var(--pencil); }
+
+.text { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 0.5rem 3rem 0; }
+.section { max-width: 52rem; margin-bottom: 3rem; }
+.heading { margin: 0 0 1rem; font: 900 2rem/1.1 var(--font-head); }
+.section h3 { margin: 1.2rem 0 0.2rem; font: 700 1.2rem/1.2 var(--font-head); }
+.section p { margin: 0 0 0.8rem; }
+.section ul { padding-left: 1.2rem; }
+
+
+/* Phones: the contents become a row to swipe, above the text. */
+@media (max-width: 48rem) {
+  .inside { padding: 0.5rem 0.9rem 0; }
+  .columns { flex-direction: column; gap: 0; }
+  .contents { flex: none; padding: 0; border-right: 0; border-bottom: 1px solid var(--ink); overflow-x: auto; }
+  .contents ol { display: flex; width: max-content; }
+  .contents a { border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; padding: 0.6rem 0.7rem; }
+  .contents a[aria-current] { border-bottom-color: var(--pencil); }
+}
