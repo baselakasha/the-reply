@@ -1,25 +1,17 @@
 # Analytics
 
-> Since 21 December 2026 the site runs on AWS. Visits are still counted by Cloudflare Web Analytics, now managed only in the
-> dashboard. Activity is one JSON line per event in CloudWatch Logs (`record()` in `code/lambda_app/handler.py`); the
-> Workers Analytics Engine sections below describe the old setup, and `scripts/stats.py` reads only that old data.
+> Since 21 December 2026 the site runs on AWS. Activity is one JSON line per event in CloudWatch Logs (`record()` in
+> `code/lambda_app/handler.py`); the Workers Analytics Engine sections below describe the old setup, and `scripts/stats.py`
+> reads only that old data.
 
-Two things, both on Cloudflare and both free. Neither sets a cookie, so there is no consent banner. **Neither ever receives
-what a reader wrote.**
+Neither visit counting nor activity logging sets a cookie, so there is no consent banner. **Neither ever receives what a
+reader wrote.**
 
-## Visits: Cloudflare Web Analytics
+## Visits: Matomo
 
-Page views, visitors, countries, referrers and page speed for `thereply.news`. The page loads Cloudflare's small beacon
-script, added by hand in `code/web/index.html` (automatic injection did not work for pages a Worker serves from its cached
-static assets, so the site is registered with `auto_install` off). The beacon token in that tag is public by design. The
-beacon only counts visits to `thereply.news`, not the workers.dev address, and it never sees a comment: the comment goes
-only to `/api/match`.
-
-The site is declared in OpenTofu (`cloudflare_web_analytics_site` in `infra/main.tf`, see [infra.md](infra.md)), so
-`infra/tofu.sh apply` creates it and `infra/tofu.sh output web_analytics_site_token` prints its public token for the tag in
-`index.html`. It was first created by hand and then imported. Its token needs Account Settings Read and Write, which
-`infra/bootstrap.py` grants. To set it up by hand instead, use the dashboard (Analytics & Logs, Web Analytics, add the site,
-manual snippet) or `POST /accounts/{id}/rum/site_info` with `{"zone_tag": "...", "auto_install": false}`.
+Visits to `thereply.news` are counted by a self-hosted Matomo (site 5), loaded by `code/web/src/lib/analytics.ts` with
+cookies turned off. Nothing is loaded on localhost. Besides page views, Matomo counts clicks on links to other sites, and
+two events: `Comment / Sent` (never the words) and `Page / Opened How I made this`.
 
 ## Activity: Workers Analytics Engine
 

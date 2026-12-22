@@ -93,5 +93,5 @@ gh secret set TYPE_SAFE_KEY             # for the daily import's grim filter
 - **The CloudFront address is still open.** `*.cloudfront.net` skips Cloudflare's bot protection. Not yet locked down.
 - **Matching.** Titan scores run lower than Cloudflare's: real remarks 0.21 to 0.64, gibberish 0.21 to 0.31. No cosine threshold separates them, so the judge decides. Without its key the Lambda falls back to the cosine pick.
 - **Spending.** `the-reply-monthly` is a $5 budget. At 80% of actual spend a policy denying Bedrock is attached to the Lambda role. Billing data is up to about a day late. The account allows 10 concurrent Lambda executions.
-- **Web Analytics** for `thereply.news` still runs on Cloudflare. It is no longer managed by any OpenTofu state; change it in the dashboard.
+- **Visit counting** is Matomo, not managed by OpenTofu: see [analytics.md](analytics.md).
 - State bucket: `the-reply-tofu-state-<account>`. `tofu.sh` passes the name with `-backend-config`.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchById, fetchMatch, fetchWellKnown } from "../api/articles";
 import type { Article } from "../api/types";
+import { track } from "../lib/analytics";
 import { getSeen, markSeen } from "../lib/seen";
 
 export type Phase =
@@ -59,6 +60,7 @@ export function useEdition(gentle: boolean) {
 
   const send = useCallback(() => {
     if (!comment.trim()) return;
+    track("Comment", "Sent"); // that one was sent, never its words
     void start((signal) => fetchMatch(comment.trim(), getSeen(), signal));
   }, [comment, start]);
 

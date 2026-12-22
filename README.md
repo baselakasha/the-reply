@@ -77,7 +77,7 @@ No server sits waiting for readers. The budget is five dollars a month, with an 
 
 ### Privacy
 
-Your comment is not posted, saved or logged by this site. It is turned into numbers on Amazon Bedrock, and it is sent with the candidate headlines and openings to TypeSafe, whose model picks the reply. The list of stories you have seen stays in your own browser. Visits are counted with Cloudflare Web Analytics.
+Your comment is not posted, saved or logged by this site. It is turned into numbers on Amazon Bedrock, and it is sent with the candidate headlines and openings to TypeSafe, whose model picks the reply. The list of stories you have seen stays in your own browser. Visits are counted with Matomo on my own server, without cookies.
 
 ## Content and licences
 

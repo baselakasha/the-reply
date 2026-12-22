@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { track } from "../../lib/analytics";
 import { DOC, type Block } from "../../lib/doc";
 import { DocText } from "../molecules/DocText";
 import { GitHubLink } from "../molecules/GitHubLink";
@@ -27,6 +28,7 @@ export default function HowItsMade({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState(sections[0].id);
 
   useEffect(() => {
+    track("Page", "Opened How I made this");
     dialog.current!.showModal();
     dialog.current!.querySelector("button")!.focus(); // the close button, not the GitHub link before it
     const before = document.body.style.overflow;
