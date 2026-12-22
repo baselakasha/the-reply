@@ -4,48 +4,7 @@
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph browser[Your browser]
-    react[React app]
-  end
-  subgraph cf[Cloudflare]
-    cloudflare[Cloudflare]
-  end
-  subgraph aws["Amazon Web Services (AWS)"]
-    cloudfront[CloudFront]
-    lambda[Lambda]
-    titan["Amazon Bedrock (Titan)"]
-    search[Vector search]
-    s3[S3 storage]
-    budget[Spending cut-off]
-  end
-  subgraph typesafe[TypeSafe]
-    judge["System One models (Jev) as a judge"]
-    grim[Grim filter]
-  end
-  subgraph github[GitHub]
-    actions["GitHub Actions (CI)"]
-    tofu["OpenTofu (Terraform)"]
-  end
-  subgraph publishers[Publishers]
-    sources[Open news sources]
-  end
-
-  react --- cloudflare --- cloudfront --- lambda
-  cloudfront --- s3
-  lambda --- titan
-  lambda --- search
-  lambda --- judge
-  lambda --- s3
-  budget --- titan
-  sources --- actions
-  actions --- grim
-  actions --- titan
-  actions --- s3
-  actions --- lambda
-  actions --- tofu
-```
+[![Map of the system: the browser, Cloudflare, Amazon Web Services, TypeSafe, GitHub and the publishers, with lines between the parts that talk to each other](docs/images/how-it-works.png)](https://thereply.news/?about)
 
 ## The idea
 
